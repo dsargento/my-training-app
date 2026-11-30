@@ -253,12 +253,21 @@ function renderTrophies(t, allTimeBests) {
   $("allTime").innerHTML = renderAllTime(allTimeBests);
 }
 
+// Le journal s'affiche par tranches : les plus récentes d'abord, le reste au clic sur « Voir plus ».
+const JOURNAL_PAGE = 10;
+let journalShown = JOURNAL_PAGE;
+
 function renderJournal(journal, programName) {
   if (!journal.length) {
     $("journal").innerHTML = `<p class="empty">Aucune séance pour l'instant. La première quête t'attend.</p>`;
     return;
   }
+  const remaining = journal.length - journalShown;
+  const more = remaining > 0
+    ? `<button type="button" id="journalMore" class="btn btn-small journal-more">Voir plus (${remaining} séance${remaining > 1 ? "s" : ""} restante${remaining > 1 ? "s" : ""})</button>`
+    : "";
   $("journal").innerHTML = journal
+    .slice(0, journalShown)
     .map((s) => {
       const date = s.date ? new Date(s.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "";
       const done = s.exercises
@@ -272,7 +281,13 @@ function renderJournal(journal, programName) {
         <div class="log-ex">${done}</div>
       </div>`;
     })
-    .join("");
+    .join("") + more;
+  if (more) {
+    $("journalMore").onclick = () => {
+      journalShown += JOURNAL_PAGE;
+      renderJournal(journal, programName);
+    };
+  }
 }
 
 let previous = null;
