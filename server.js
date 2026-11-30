@@ -4,7 +4,7 @@ import express from "express";
 import crypto from "node:crypto";
 import { loadWorkbook } from "./src/source.js";
 import { parseWorkbook } from "./src/parser.js";
-import { computeGame, computeTrophies } from "./src/game.js";
+import { computeGame, computeTrophies, upcomingMeet } from "./src/game.js";
 import { aiEnabled, classifyExercises, coachReport } from "./src/ai.js";
 import { readState, writeState } from "./src/store.js";
 import { loadMeets } from "./src/openpowerlifting.js";
@@ -89,7 +89,12 @@ const route = (handler) => async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
-const view = (req) => ({ ...snapshot, authed: isAuthed(req), authRequired });
+const view = (req) => ({
+  ...snapshot,
+  trophies: snapshot?.trophies && { ...snapshot.trophies, next: upcomingMeet(NEXT_MEET) },
+  authed: isAuthed(req),
+  authRequired,
+});
 
 app.get("/api/game", route(async (req, res) => {
   if (!snapshot) await sync(); // tout premier lancement : rien à montrer encore

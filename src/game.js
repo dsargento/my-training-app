@@ -292,6 +292,14 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0) 
 // --- Salle des trophées : les compétitions passées (OpenPowerlifting) et la prochaine en ligne de mire.
 const MEDALS = { 1: "🥇", 2: "🥈", 3: "🥉" };
 
+// Calculée à chaque affichage : le compte à rebours ne doit pas rester figé dans l'instantané.
+export function upcomingMeet(nextMeet, today = new Date()) {
+  const date = nextMeet?.date ? new Date(`${nextMeet.date}T12:00:00`) : null;
+  return date && date > today
+    ? { name: nextMeet.name || "Prochaine compète", date: nextMeet.date, weeksLeft: Math.ceil((date - today) / (7 * 24 * 3600 * 1000)) }
+    : null;
+}
+
 export function computeTrophies(meets, nextMeet, today = new Date()) {
   let bestTotal = 0;
   let bestDots = 0;
@@ -320,13 +328,8 @@ export function computeTrophies(meets, nextMeet, today = new Date()) {
 
   for (const t of trophies) t.best = Boolean(t.total) && t.total === bestTotal;
 
-  const date = nextMeet?.date ? new Date(`${nextMeet.date}T12:00:00`) : null;
-  const next = date && date > today
-    ? { name: nextMeet.name || "Prochaine compète", date: nextMeet.date, weeksLeft: Math.ceil((date - today) / (7 * 24 * 3600 * 1000)) }
-    : null;
-
   return {
-    next,
+    next: upcomingMeet(nextMeet, today),
     meets: trophies.reverse(),
     wins: trophies.filter((t) => Number(t.place) === 1).length,
     podiums: trophies.filter((t) => Number(t.place) <= 3).length,
