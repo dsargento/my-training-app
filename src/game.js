@@ -110,7 +110,8 @@ function recordWithinReach(b, x) {
   return top > b.load || (atReps != null && top > atReps);
 }
 
-export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, today = isoDay(Date.now())) {
+// trainingMaxes : maxes de référence du tableur par mouvement ({ squat, bench, deadlift }), facultatifs.
+export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, today = isoDay(Date.now()), trainingMaxes = {}) {
   const info = (name) => exerciseInfo[name] ?? { canonical: name, lift: "other", competition: false, emoji: "🏋️" };
 
   // --- Séances, dans l'ordre du programme
@@ -263,15 +264,16 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
   );
 
   // Charges suggérées pour la prochaine séance : mêmes données que les tables.
-  // En RPE, via la table ; en pourcentage, sur le 1RM estimé du mouvement de compétition (variantes comprises),
-  // ou de l'exercice lui-même s'il ne se rattache à aucun des trois mouvements.
+  // En RPE, via la table (1RM estimé, qui suit la forme du moment).
+  // En pourcentage, comme le programme l'a prévu : sur le max de référence du mouvement (variantes comprises),
+  // à défaut sur le 1RM estimé du mouvement de compétition, ou de l'exercice s'il ne se rattache à aucun des trois.
   const competitionTable = (lift) => Object.values(loadTables).find((t) => t.competition && latest[t.name]?.x.lift === lift);
   if (next) {
     for (const x of next.exercises) {
       const table = loadTables[x.canonical];
-      const base = x.lift !== "other" ? competitionTable(x.lift) : table;
+      const percentBase = x.lift !== "other" ? trainingMaxes[x.lift] ?? competitionTable(x.lift)?.e1rm : table?.e1rm;
       x.suggested = table && x.rpes.length ? x.rpes.map((rpe) => loadAt(table.e1rm, x.reps, rpe))
-        : base && x.percents?.length ? x.percents.map((pct) => roundTo((base.e1rm * pct) / 100, 2.5))
+        : percentBase && x.percents?.length ? x.percents.map((pct) => roundTo((percentBase * pct) / 100, 2.5))
         : null;
       x.recordWithinReach = !x.done && recordWithinReach(best[x.canonical], x);
     }
@@ -329,6 +331,7 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
     ),
     loadTables,
     tableRpes: TABLE_RPES,
+    trainingMaxes,
     badges,
     journal: journal.reverse(),
     map: current.map(({ key, block, week, day, status, xp: sxp }) => ({ key, block, week, day, status, xp: sxp, isNext: key === next?.key })),

@@ -124,3 +124,20 @@ export function parseWorkbook(workbook) {
 
   return entries;
 }
+
+// Maxes de référence (facultatif) : un onglet avec une ligne d'en-tête "Lift" … "Max…", puis un mouvement et sa charge par ligne.
+// Les nombres sont pris tels quels, dans l'unité du tableur.
+export function parseTrainingMaxes(workbook) {
+  for (const name of workbook.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: "", blankrows: false });
+    const header = rows.findIndex((row) => row.some((c) => clean(c).toLowerCase() === "lift") && row.some((c) => /max/i.test(clean(c))));
+    if (header < 0) continue;
+    const liftColumn = rows[header].findIndex((c) => clean(c).toLowerCase() === "lift");
+    const maxColumn = rows[header].findIndex((c) => /max/i.test(clean(c)));
+    return rows
+      .slice(header + 1)
+      .map((row) => ({ name: clean(row[liftColumn]), max: numberList(row[maxColumn])[0] }))
+      .filter((m) => m.name && m.max > 0);
+  }
+  return [];
+}

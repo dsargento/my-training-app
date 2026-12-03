@@ -3,9 +3,9 @@ process.chdir(import.meta.dirname); // chemins relatifs (data/, public/) depuis 
 import express from "express";
 import crypto from "node:crypto";
 import { loadWorkbook } from "./src/source.js";
-import { parseWorkbook } from "./src/parser.js";
+import { parseTrainingMaxes, parseWorkbook } from "./src/parser.js";
 import { computeGame, computeTrophies, upcomingMeet } from "./src/game.js";
-import { aiEnabled, classifyExercises, coachReport } from "./src/ai.js";
+import { aiEnabled, classifyByKeywords, classifyExercises, coachReport } from "./src/ai.js";
 import { staticCoach } from "./src/coach.js";
 import { notifyEnabled, notifyProgress, remindWeek } from "./src/notify.js";
 import { readState, writeState } from "./src/store.js";
@@ -36,19 +36,21 @@ async function buildGame() {
   const state = readState();
   await importPrograms(state, pastPrograms(), async (source) => parseWorkbook(await loadWorkbook(source)));
   const today = localDay();
-  const { entries, firstSeen, currentIndex } = syncProgram(state, {
-    source: SOURCE,
-    name: PROGRAM_NAME,
-    entries: parseWorkbook(await loadWorkbook(SOURCE)),
-    today,
-  });
+  const workbook = await loadWorkbook(SOURCE);
+  const { entries, firstSeen, currentIndex } = syncProgram(state, { source: SOURCE, name: PROGRAM_NAME, entries: parseWorkbook(workbook), today });
+  // Maxes de référence du tableur, rangés par mouvement de compétition ("Squat", "Bench"… → squat, bench…).
+  const trainingMaxes = {};
+  for (const { name, max } of parseTrainingMaxes(workbook)) {
+    const { lift } = classifyByKeywords(name);
+    if (lift !== "other") trainingMaxes[lift] ??= max;
+  }
 
   const unknown = [...new Set(entries.map((e) => e.name))].filter((n) => !state.exercises[n]);
   Object.assign(state.exercises, await classifyExercises(unknown));
   state.openpowerlifting = await loadMeets(process.env.OPENPOWERLIFTING_USER, state.openpowerlifting);
   writeState(state);
 
-  const game = computeGame(entries, state.exercises, firstSeen, currentIndex, today);
+  const game = computeGame(entries, state.exercises, firstSeen, currentIndex, today, trainingMaxes);
   game.programName = PROGRAM_NAME;
   game.trophies = computeTrophies(state.openpowerlifting?.meets ?? [], NEXT_MEET);
   return { game, state, today };
