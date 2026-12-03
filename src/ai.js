@@ -1,7 +1,7 @@
 // Couche IA : (1) comprendre les noms d'exercices du tableur, (2) jouer le coach.
 // Sans clé API, l'appli tourne quand même avec un classement par mots-clés et sans coach.
 import Anthropic from "@anthropic-ai/sdk";
-import { musclesByKeywords, ZONE_IDS } from "./body.js";
+import { musclesByKeywords, ROLES, ZONE_IDS } from "./body.js";
 
 const MODEL = "claude-opus-5-5";
 
@@ -42,7 +42,15 @@ const EXERCISE_SCHEMA = {
           canonical: { type: "string", description: "Nom canonique en français ; deux variantes identiques doivent avoir le même" },
           lift: { type: "string", enum: LIFTS },
           competition: { type: "boolean", description: "Vrai uniquement pour le mouvement de compétition lui-même" },
-          muscles: { type: "array", items: { type: "string", enum: ZONE_IDS }, description: "Zones travaillées, la principale en premier" },
+          muscles: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { zone: { type: "string", enum: ZONE_IDS }, role: { type: "string", enum: ROLES } },
+              required: ["zone", "role"],
+              additionalProperties: false,
+            },
+          },
           emoji: { type: "string" },
         },
         required: ["raw", "canonical", "lift", "competition", "muscles", "emoji"],
@@ -77,7 +85,7 @@ export function classifyByKeywords(name) {
 }
 
 // Version du classement IA : à augmenter quand les consignes changent, pour que tout soit reclassé une fois.
-export const CLASSIFIER_VERSION = 3;
+export const CLASSIFIER_VERSION = 4;
 
 // À (re)classer : un nom jamais vu, classé par mots-clés alors que l'IA est disponible, ou avec d'anciennes consignes.
 export const needsClassification = (info) =>
@@ -129,7 +137,9 @@ function classifyWithAi(names, known) {
       "Les exercices d'assistance qui travaillent les mêmes muscles sans être ce mouvement sont `other` : développé militaire, " +
       "développé incliné, presse à cuisses, hack squat, squat bulgare, leg extension, rowing. " +
       "`competition` = vrai seulement pour la version de compétition exacte. " +
-      "`muscles` = 1 à 4 zones travaillées, la principale en premier. " +
+      "`muscles` = les zones travaillées avec leur rôle : `principal` pour le ou les moteurs du mouvement (1 ou 2), " +
+      "`secondaire` pour celles qui l'assistent nettement, `stabilisation` pour celles qui maintiennent la posture " +
+      "(ex. soulevé de terre : ischios et fessiers principaux, lombaires secondaires, dorsaux et trapèzes en stabilisation). " +
       "`emoji` = un emoji lié au sport ou au mouvement, jamais un drapeau ni un symbole sans rapport.",
     prompt: `${context}Exercices à classer :\n${names.map((n) => `- ${n}`).join("\n")}`,
     effort: "low",
@@ -172,16 +182,28 @@ export async function coachReport(game) {
       })),
     },
     badgesProches: game.badges.filter((b) => !b.unlocked).sort((a, b) => b.progress / b.goal - a.progress / a.goal).slice(0, 3),
+    zonesDuCorps: (game.body ?? []).map((z) => ({
+      zone: z.name,
+      niveau: z.level,
+      titre: z.title,
+      xpAvantNiveauSuivant: z.needed - z.current,
+      derniereSeance: z.lastTrained,
+    })),
   };
 
   return ask({
     system:
-      "Tu es le coach d'une appli de suivi de musculation façon jeu de rôle. L'athlète suit un programme de " +
-      "powerlifting en RPE (programme et bloc en cours dans les données). Réponds en français, en tutoyant, avec un ton " +
-      "motivant et un peu épique mais concret. Structure : un titre court, 2-3 observations tirées des chiffres " +
-      "(progression, régularité, cohérence charges/RPE), puis la quête du jour pour la prochaine séance avec un " +
-      "défi précis. 180 mots maximum, Markdown simple. Les 1RM sont des estimations issues des RPE prévus, " +
-      "pas des RPE réellement ressentis : dis-le si tu t'appuies dessus. N'invente aucune donnée absente.",
+      "Tu es le coach d'une appli de suivi de musculation façon jeu de rôle, dont le but est d'ancrer une habitude " +
+      "d'entraînement durable. L'athlète suit un programme de powerlifting en RPE (programme et bloc en cours dans les données). " +
+      "Réponds en français, en tutoyant, avec un ton motivant et un peu épique mais concret. " +
+      "Ton toujours positif, jamais culpabilisant : pas d'« alerte », pas de reproche pour une séance incomplète, un exercice " +
+      "sauté ou une semaine plus légère. Avoir des points faibles et ne pas progresser à chaque séance est normal : " +
+      "présente une zone peu travaillée comme un territoire à conquérir, une stagnation comme une étape. " +
+      "Mets en avant la régularité, les records et les paliers (niveaux, succès, zones du corps) ; les 1RM et les charges " +
+      "restent secondaires. Les charges sur machine ou câble dépendent de l'appareil : ne juge pas leur cohérence. " +
+      "Structure : un titre court, 2-3 observations tirées des chiffres, puis la quête du jour pour la prochaine séance " +
+      "avec un défi précis et atteignable. 180 mots maximum, Markdown simple. Les 1RM sont des estimations issues " +
+      "des RPE prévus, pas des RPE réellement ressentis : dis-le si tu t'appuies dessus. N'invente aucune donnée absente.",
     prompt: `Données de l'athlète :\n${JSON.stringify(summary, null, 2)}`,
     effort: "medium",
     maxTokens: 16000,

@@ -1,4 +1,4 @@
-import { musclesByKeywords, zoneOf } from "./body.js";
+import { musclesOf } from "./body.js";
 
 // Coach sans IA : un bilan rédigé à partir des chiffres du jeu, recalculé à chaque synchro.
 // Priorité à la régularité, aux records et aux paliers ; les 1RM estimés restent au second plan.
@@ -84,7 +84,7 @@ export function staticCoach(game, today = new Date().toISOString().slice(0, 10))
     lines.push(`- 🎯 ${x.emoji} **${x.canonical}** à ${num(Math.max(...x.suggested.filter(Boolean)))} kg : record à la clé.`);
   }
   // La zone la moins avancée que la séance va travailler : une occasion, pas un reproche.
-  const zones = new Set(planned.flatMap((x) => (x.muscles?.length ? x.muscles : musclesByKeywords(x.name, x.lift)).map(zoneOf)));
+  const zones = new Set(planned.flatMap((x) => musclesOf(x).map((m) => m.zone)));
   const zone = (game.body ?? []).filter((z) => zones.has(z.id)).sort((a, b) => a.xp - b.xp)[0];
   if (zone) {
     lines.push(zone.xp

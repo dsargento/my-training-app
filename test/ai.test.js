@@ -74,6 +74,21 @@ test("une réponse vaut pour les écritures identiques à la casse près", async
   assert.equal(result["2ct pause  bench"].source, "ia");
 });
 
+test("le coach IA reçoit les zones du corps et des consignes de ton positif", async () => {
+  requests.length = 0;
+  reply = () => ({ status: 200, body: { ...message([]), content: [{ type: "text", text: "### Bilan" }] } });
+  const game = {
+    programName: "P", level: 3, title: "T", xp: 300, sessionsDone: 1, sessionsTotal: 10, perfectSessions: 1, streak: 1,
+    tonnage: 1000, records: [], bosses: [], journal: [], next: null, badges: [],
+    body: [{ name: "Mollets", level: 1, title: "Éveil", needed: 100, current: 0, lastTrained: null }],
+  };
+  assert.equal(await ai.coachReport(game), "### Bilan");
+  const [sent] = requests;
+  assert.match(sent.system, /jamais culpabilisant/);
+  assert.match(sent.system, /territoire à conquérir/);
+  assert.match(sent.messages[0].content, /"zone": "Mollets"/);
+});
+
 test("une API indisponible ne bloque pas la synchro : mots-clés en attendant", async () => {
   reply = () => ({ status: 400, body: { type: "error", error: { type: "invalid_request_error", message: "test" } } });
   const result = await ai.classifyExercises(["Competition Squat"]);

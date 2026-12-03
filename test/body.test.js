@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeBody, musclesByKeywords, ZONE_IDS, zoneOf } from "../src/body.js";
+import { computeBody, musclesByKeywords, musclesOf, ZONE_IDS, zoneOf } from "../src/body.js";
 import { computeGame } from "../src/game.js";
 import { staticCoach } from "../src/coach.js";
 import { program } from "./helpers.js";
@@ -32,6 +32,31 @@ test("chaque série rapporte 10 XP à la zone principale et 5 aux autres", () =>
   assert.equal(zone(body, "quadriceps").sets, 3);
   assert.equal(zone(body, "pectoraux").xp, 0);
   assert.equal(body.length, ZONE_IDS.length);
+});
+
+test("avec des rôles : 10 XP par série au moteur, 5 au secondaire, 2 à la stabilisation", () => {
+  const deadlift = {
+    done: true, loads: [200, 200], canonical: "Soulevé de terre",
+    muscles: [{ zone: "ischios", role: "principal" }, { zone: "fessiers", role: "principal" }, { zone: "lombaires", role: "secondaire" }, { zone: "dorsaux", role: "stabilisation" }],
+  };
+  const row = { done: true, loads: [80, 80], canonical: "Rowing", muscles: [{ zone: "dorsaux", role: "principal" }] };
+  const body = computeBody([{ date: "2026-12-01", exercises: [deadlift, row] }], "2026-12-01");
+  assert.equal(zone(body, "ischios").xp, 20);
+  assert.equal(zone(body, "lombaires").xp, 10);
+  assert.equal(zone(body, "dorsaux").xp, 2 * 2 + 2 * 10); // le rowing compte bien plus que le soulevé de terre
+  assert.deepEqual(zone(body, "dorsaux").exercises.map((x) => x.name), ["Rowing", "Soulevé de terre"]);
+});
+
+test("musclesOf : ancien format (liste) comme nouveau (rôles), sans doublon", () => {
+  assert.deepEqual(musclesOf({ muscles: ["Quadriceps", "fessiers", "quadriceps"] }), [
+    { zone: "quadriceps", role: "principal" },
+    { zone: "fessiers", role: "secondaire" },
+  ]);
+  assert.deepEqual(musclesOf({ muscles: [{ zone: "pectoraux", role: "principal" }, { zone: "epaules", role: "inconnu" }] }), [
+    { zone: "pectoraux", role: "principal" },
+    { zone: "epaules", role: "secondaire" },
+  ]);
+  assert.deepEqual(musclesOf({ name: "Leg curl", lift: "other", muscles: [] }), [{ zone: "ischios", role: "principal" }]);
 });
 
 test("niveaux par zone : même courbe que le joueur, avec un titre par palier", () => {

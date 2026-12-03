@@ -1,4 +1,4 @@
-// Niveaux par partie du corps : chaque série rapporte de l'XP aux zones travaillées.
+// Niveaux par partie du corps : chaque série rapporte de l'XP aux zones travaillées, selon leur rôle.
 // Ces niveaux ne baissent jamais ; seule la « fraîcheur » (zone travaillée récemment) s'estompe avec le temps.
 
 // Zones du mannequin, de face ou de dos ; les mots servent à reconnaître une zone dans un texte libre.
@@ -51,8 +51,19 @@ export function musclesByKeywords(name, lift) {
   return BY_NAME.find(([words]) => words.test(n))?.[1] ?? BY_LIFT[lift] ?? [];
 }
 
-const XP_PRIMARY = 10; // par série, pour la zone principale
-const XP_SECONDARY = 5; // par série, pour les autres zones
+// XP par série selon le rôle de la zone dans l'exercice.
+export const ROLE_XP = { principal: 10, secondaire: 5, stabilisation: 2 };
+export const ROLES = Object.keys(ROLE_XP);
+
+// Zones d'un exercice avec leur rôle. Accepte le format de l'IA ({ zone, role }) comme une simple liste
+// de muscles (la première principale, les autres secondaires), et retombe sur les mots-clés sans classement.
+export function musclesOf(x) {
+  const list = x.muscles?.length ? x.muscles : musclesByKeywords(x.name, x.lift);
+  const seen = new Set();
+  return list
+    .map((m, i) => (typeof m === "string" ? { zone: zoneOf(m), role: i === 0 ? "principal" : "secondaire" } : { zone: zoneOf(m.zone), role: ROLE_XP[m.role] ? m.role : "secondaire" }))
+    .filter((m) => m.zone && !seen.has(m.zone) && seen.add(m.zone));
+}
 const xpForLevel = (level) => 50 * (level - 1) * level;
 
 // Titres par paliers : on monte, on ne régresse pas.
@@ -71,15 +82,15 @@ export function computeBody(sessions, today) {
     for (const x of s.exercises) {
       if (!x.done) continue;
       const sets = x.loads?.length || x.sets || 0;
-      const muscles = [...new Set((x.muscles?.length ? x.muscles : musclesByKeywords(x.name, x.lift)).map(zoneOf).filter(Boolean))];
-      muscles.forEach((id, i) => {
+      for (const { zone: id, role } of musclesOf(x)) {
         const zone = zones[id];
-        zone.xp += sets * (i === 0 ? XP_PRIMARY : XP_SECONDARY);
+        zone.xp += sets * ROLE_XP[role];
         zone.sets += sets;
         if (s.date && (!zone.lastTrained || s.date > zone.lastTrained)) zone.lastTrained = s.date;
-        const ex = (zone.exercises[x.canonical] ??= { name: x.canonical, emoji: x.emoji, sets: 0 });
+        const ex = (zone.exercises[x.canonical] ??= { name: x.canonical, emoji: x.emoji, sets: 0, xp: 0 });
         ex.sets += sets;
-      });
+        ex.xp += sets * ROLE_XP[role];
+      }
     }
   }
 
@@ -95,7 +106,7 @@ export function computeBody(sessions, today) {
       needed: xpForLevel(level + 1) - xpForLevel(level),
       lastTrained,
       freshness: days == null ? 0 : freshness(days),
-      exercises: Object.values(exercises).sort((a, b) => b.sets - a.sets).slice(0, 4),
+      exercises: Object.values(exercises).sort((a, b) => b.xp - a.xp).slice(0, 4),
     };
   });
 }

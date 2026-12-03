@@ -69,6 +69,10 @@ function saveSnapshot(next) {
   fs.writeFileSync(SNAPSHOT, JSON.stringify(snapshot));
 }
 
+// Empreinte des séances faites : un bilan IA ne vaut que pour les données sur lesquelles il a été écrit.
+const journalHash = (game) =>
+  crypto.createHash("sha1").update(JSON.stringify(game.journal.map((s) => [s.key, s.exercises.map((x) => x.loadText)]))).digest("hex");
+
 // Une seule synchro à la fois : un deuxième appel attend la synchro en cours.
 let running = null;
 function sync() {
@@ -76,8 +80,9 @@ function sync() {
     try {
       const { game, state, today } = await buildGame();
       const at = new Date().toISOString();
-      // Sans IA, le coach rédige son bilan à partir des chiffres, à chaque synchro.
-      const coach = aiEnabled() && state.coach ? state.coach : { text: staticCoach(game), at };
+      // Le bilan IA tant qu'il correspond aux séances ; sinon le coach statique, réécrit à chaque synchro.
+      const aiCoachCurrent = aiEnabled() && state.coach?.hash === journalHash(game);
+      const coach = aiCoachCurrent ? state.coach : { text: staticCoach(game), at };
       const before = snapshot;
       let remindedWeek = before?.remindedWeek ?? null;
       if (notifyEnabled()) {
@@ -142,7 +147,7 @@ app.post("/api/coach", requireAuth, route(async (req, res) => {
   if (!aiEnabled()) return res.status(400).json({ error: "Ajoute ANTHROPIC_API_KEY dans .env pour activer le coach." });
   const { game, state } = await sync();
   // Même données = même bilan : on ne rappelle l'IA que si les séances ont changé.
-  const hash = crypto.createHash("sha1").update(JSON.stringify(game.journal.map((s) => [s.key, s.exercises.map((x) => x.loadText)]))).digest("hex");
+  const hash = journalHash(game);
   if (state.coach?.hash !== hash) {
     state.coach = { hash, text: await coachReport(game), at: new Date().toISOString() };
     writeState(state);
