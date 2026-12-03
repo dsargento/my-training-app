@@ -37,6 +37,7 @@ Un onglet par bloc, un groupe de colonnes par semaine :
 - **Table de charges** : pour chaque exercice, le 1RM est estimé à partir de sa séance la plus récente (charge notée + RPE prévu), puis croisé reps (1-12) × RPE (5-10). Les charges suggérées de la prochaine séance viennent de la même table.
 - **Dates** : le tableur n'en contient pas, une séance est datée du jour où l'appli la voit faite pour la première fois (`data/state.json`).
 - **Séances ratées** : le programme en cours prévoit autant de séances par semaine que de jours (`Day N`). Une semaine terminée avec moins de séances, comptées à la date de la synchro qui les a vues (d'où `AUTO_SYNC_MINUTES`), remet l'enchaînement à zéro. La semaine de début du programme et la semaine en cours ne sont pas jugées.
+- **Notifications** (`NTFY_URL`, facultatif) : via [ntfy](https://ntfy.sh), un message après une synchro qui apporte un record, un niveau ou un succès, et un rappel le jour où il reste autant de séances à faire que de jours dans la semaine.
 - **Changer de programme** : modifie `SHEET_SOURCE` et `PROGRAM_NAME` dans `.env`. L'ancien programme est archivé automatiquement (séances commencées) : XP, niveau, journal et records continuent, la carte et les succès de blocs repartent sur le nouveau. Revenir à une ancienne source la reprend où elle en était.
 - **Anciens programmes** : liste-les dans `data/programs.json` (chaque tableur partagé par lien) :
   ```json

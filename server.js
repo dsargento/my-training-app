@@ -7,6 +7,7 @@ import { parseWorkbook } from "./src/parser.js";
 import { computeGame, computeTrophies, upcomingMeet } from "./src/game.js";
 import { aiEnabled, classifyExercises, coachReport } from "./src/ai.js";
 import { staticCoach } from "./src/coach.js";
+import { notifyEnabled, notifyProgress, remindWeek } from "./src/notify.js";
 import { readState, writeState } from "./src/store.js";
 import { loadMeets } from "./src/openpowerlifting.js";
 import { importPrograms, syncProgram } from "./src/programs.js";
@@ -28,10 +29,13 @@ function pastPrograms() {
   }
 }
 
+// Date du jour dans le fuseau du serveur (TZ), "AAAA-MM-JJ" : c'est elle qui date les séances.
+const localDay = () => new Date().toLocaleDateString("sv-SE");
+
 async function buildGame() {
   const state = readState();
   await importPrograms(state, pastPrograms(), async (source) => parseWorkbook(await loadWorkbook(source)));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const { entries, firstSeen, currentIndex } = syncProgram(state, {
     source: SOURCE,
     name: PROGRAM_NAME,
@@ -47,7 +51,7 @@ async function buildGame() {
   const game = computeGame(entries, state.exercises, firstSeen, currentIndex, today);
   game.programName = PROGRAM_NAME;
   game.trophies = computeTrophies(state.openpowerlifting?.meets ?? [], NEXT_MEET);
-  return { game, state };
+  return { game, state, today };
 }
 
 // Dernier état calculé : la page publique le lit sans rien déclencher ; seule la synchro (protégée) le recalcule.
@@ -67,11 +71,21 @@ let running = null;
 function sync() {
   running ??= (async () => {
     try {
-      const { game, state } = await buildGame();
+      const { game, state, today } = await buildGame();
       const at = new Date().toISOString();
       // Sans IA, le coach rédige son bilan à partir des chiffres, à chaque synchro.
       const coach = aiEnabled() && state.coach ? state.coach : { text: staticCoach(game), at };
-      saveSnapshot({ ...game, aiEnabled: aiEnabled(), coach, syncedAt: at });
+      const before = snapshot;
+      let remindedWeek = before?.remindedWeek ?? null;
+      if (notifyEnabled()) {
+        // Une notification ratée ne doit pas faire échouer la synchro.
+        await notifyProgress(before, game).catch((err) => console.warn(`Notification impossible : ${err.message}`));
+        remindedWeek = await remindWeek(game, today, remindedWeek).catch((err) => {
+          console.warn(`Rappel impossible : ${err.message}`);
+          return remindedWeek;
+        });
+      }
+      saveSnapshot({ ...game, aiEnabled: aiEnabled(), coach, syncedAt: at, remindedWeek });
       return { game, state };
     } finally {
       running = null;
