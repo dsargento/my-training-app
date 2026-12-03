@@ -14,6 +14,12 @@ cp .env.example .env
 npm start
 ```
 
+## Tests
+
+```bash
+npm test
+```
+
 ## Format du tableur
 
 Exemple : [`example/programme.xlsx`](example/programme.xlsx).
