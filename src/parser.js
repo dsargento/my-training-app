@@ -18,6 +18,9 @@ export function numberList(text) {
 // Charges réellement soulevées : une barre ratée ("147 fail") ou une durée ("8s") n'en est pas une.
 const loadList = (text) => numberList(clean(text).split("/").filter((part) => !/fail|miss|raté|échec|\d\s*s$/i.test(part.trim())).join("/"));
 
+// Exercice sauté volontairement : la case Load est remplie pour que la séance soit complète, sans charge.
+const SKIPPED = /^(x|skip|skipped|sauté|-|—)$/i;
+
 // Étale une liste de valeurs sur le nombre de séries (une seule valeur = toutes les séries).
 function perSet(values, sets) {
   if (!values.length || !sets) return [];
@@ -26,9 +29,10 @@ function perSet(values, sets) {
 
 function parseEntry(raw) {
   const sets = parseInt(raw.sets, 10) || 0;
+  const skipped = SKIPPED.test(clean(raw.load));
   const firstReps = parseFloat(clean(raw.reps)); // "5(8)" -> 5, "15/4" (myo-reps) -> 15
   const reps = Number.isFinite(firstReps) ? firstReps : 0;
-  const lifted = loadList(raw.load);
+  const lifted = skipped ? [] : loadList(raw.load);
   // Une série ratée n'est pas complétée par la charge précédente : "140/145/147 fail" = deux séries soulevées.
   const failed = /fail|miss|raté|échec/i.test(clean(raw.load));
   const loads = failed ? lifted.slice(0, sets || lifted.length) : perSet(lifted, sets || lifted.length);
@@ -49,7 +53,8 @@ function parseEntry(raw) {
     loads,
     rpes,
     percents,
-    done: clean(raw.load) !== "",
+    done: clean(raw.load) !== "" && !skipped,
+    skipped,
     tonnage: loads.reduce((sum, load) => sum + load * reps, 0),
   };
 }
@@ -143,4 +148,11 @@ export function parseTrainingMaxes(workbook) {
       .filter((m) => m.name && m.max > 0);
   }
   return [];
+}
+
+// Une séance ne compte qu'une fois entièrement remplie : chaque exercice prévu a sa case Load, charge ou « x » s'il est
+// sauté. Une séance remplie au fur et à mesure n'est donc pas prise en compte (ni datée, ni notée) avant la fin.
+export function completeSessionsOnly(entries) {
+  const unfinished = new Set(entries.filter((e) => e.sets > 0 && !e.done && !e.skipped).map((e) => e.session));
+  return entries.map((e) => (unfinished.has(e.session) && (e.done || e.skipped) ? { ...e, done: false, skipped: false, loads: [], tonnage: 0, pending: true } : e));
 }

@@ -47,7 +47,7 @@ Un onglet par bloc, un groupe de colonnes par semaine :
 ## Comment ça marche
 
 - **Source** : `SHEET_SOURCE` = chemin d'un `.xlsx` ou lien Google Sheets (partagé « Toute personne disposant du lien »).
-- **Règle** : un exercice est fait dès que sa case **Load** est remplie (`120/130/135` = une charge par série).
+- **Règle** : un exercice est fait dès que sa case **Load** est remplie (`120/130/135` = une charge par série) ; `x` ou `skip` le marque comme sauté. Une séance ne compte qu'une fois toutes ses cases **Load** remplies : on peut la noter au fur et à mesure sans qu'une synchro la clôture en cours de route.
 - **Table de charges** : pour chaque exercice, le 1RM est estimé à partir de sa séance la plus récente (charge notée + RPE prévu), puis croisé reps (1-12) × RPE (5-10). Les charges suggérées de la prochaine séance viennent de la même table ; en pourcentage (`70%`, `65/70/75%`), c'est ce pourcentage du max de référence du mouvement (onglet de maxes), variantes comprises (pause bench → bench). Sans max de référence : le 1RM estimé du mouvement de compétition, ou de l'exercice s'il n'est rattaché à aucun des trois (`-5% Load Drop` est ignoré).
 - **Dates** : le tableur n'en contient pas, une séance est datée du jour où l'appli la voit faite pour la première fois (`data/state.json`).
 - **Séances ratées** : le programme en cours prévoit autant de séances par semaine que de jours (`Day N`). Une semaine terminée avec moins de séances, comptées à la date de la synchro qui les a vues (d'où `AUTO_SYNC_MINUTES`), remet l'enchaînement à zéro. La semaine de début du programme et la semaine en cours ne sont pas jugées.

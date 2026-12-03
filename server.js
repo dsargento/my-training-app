@@ -3,7 +3,7 @@ process.chdir(import.meta.dirname); // chemins relatifs (data/, public/) depuis 
 import express from "express";
 import crypto from "node:crypto";
 import { loadWorkbook } from "./src/source.js";
-import { parseTrainingMaxes, parseWorkbook } from "./src/parser.js";
+import { completeSessionsOnly, parseTrainingMaxes, parseWorkbook } from "./src/parser.js";
 import { computeGame, computeTrophies, upcomingMeet } from "./src/game.js";
 import { aiEnabled, classifyByKeywords, classifyExercises, coachReport, needsClassification } from "./src/ai.js";
 import { staticCoach } from "./src/coach.js";
@@ -38,7 +38,8 @@ async function buildGame() {
   await importPrograms(state, pastPrograms(), async (source) => parseWorkbook(await loadWorkbook(source)));
   const today = localDay();
   const workbook = await loadWorkbook(SOURCE);
-  const { entries, firstSeen, currentIndex } = syncProgram(state, { source: SOURCE, name: PROGRAM_NAME, entries: parseWorkbook(workbook), today });
+  const current = completeSessionsOnly(parseWorkbook(workbook));
+  const { entries, firstSeen, currentIndex } = syncProgram(state, { source: SOURCE, name: PROGRAM_NAME, entries: current, today });
   // Maxes de référence du tableur, rangés par mouvement de compétition ("Squat", "Bench"… → squat, bench…).
   const trainingMaxes = {};
   for (const { name, max } of parseTrainingMaxes(workbook)) {

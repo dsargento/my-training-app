@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { numberList, parseTrainingMaxes, parseWorkbook } from "../src/parser.js";
+import { completeSessionsOnly, numberList, parseTrainingMaxes, parseWorkbook } from "../src/parser.js";
 import { loadWorkbook } from "../src/source.js";
 import { blockSheet, workbook } from "./helpers.js";
 
@@ -80,4 +80,29 @@ test("le tableur d'exemple se lit entièrement", async () => {
   assert.equal(new Set(entries.map((e) => e.session)).size, 8);
   assert.equal(entries.filter((e) => e.done).length, 3);
   assert.equal(parseTrainingMaxes(wb).length, 3);
+});
+
+test("« x » ou « skip » dans Load : exercice sauté, ni fait ni oublié", () => {
+  for (const mark of ["x", "X", "skip", "-"]) {
+    const entry = parseOne("RPE 8", mark);
+    assert.equal(entry.done, false);
+    assert.equal(entry.skipped, true);
+    assert.deepEqual(entry.loads, []);
+  }
+  assert.equal(parseOne("RPE 8", "0").done, true); // 0 kg de lest reste une série faite
+});
+
+const day = (loads) =>
+  completeSessionsOnly(parseWorkbook(workbook({ Bloc: blockSheet([[loads.map((load, i) => [`Exo ${i + 1}`, 3, 5, "RPE 8", load])]]) })));
+
+test("une séance remplie au fur et à mesure ne compte pas avant d'être complète", () => {
+  const partial = day(["100", "80", ""]);
+  assert.ok(partial.every((e) => !e.done));
+  assert.ok(partial.filter((e) => e.loadText).every((e) => e.pending));
+  assert.deepEqual(day(["100", "80", "60"]).map((e) => e.done), [true, true, true]);
+});
+
+test("une séance complète avec un exercice sauté compte, sans cet exercice", () => {
+  const entries = day(["100", "x", "60"]);
+  assert.deepEqual(entries.map((e) => [e.done, e.skipped]), [[true, false], [false, true], [true, false]]);
 });

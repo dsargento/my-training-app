@@ -153,7 +153,8 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
     const planned = s.exercises.filter((x) => x.sets > 0);
     const done = s.exercises.filter((x) => x.done);
     s.tonnage = done.reduce((sum, x) => sum + x.tonnage, 0);
-    s.status = done.length === 0 ? "todo" : planned.every((x) => x.done) ? "perfect" : "done";
+    // Une séance dont tous les exercices sont sautés (« x ») est passée, sans être faite : elle ne bloque pas la suivante.
+    s.status = done.length === 0 ? (planned.length && planned.every((x) => x.skipped) ? "skipped" : "todo") : planned.every((x) => x.done) ? "perfect" : "done";
     s.xp = 0;
     s.records = 0;
     for (const x of done) {
@@ -189,13 +190,14 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
   }
 
   // --- Semaines complètes
+  const counts = (s) => s.status === "done" || s.status === "perfect"; // séance faite (une séance sautée ne compte pas)
   const weeks = new Map();
   for (const s of sessions) {
     const key = `${s.programIndex}|${s.week}`;
     if (!weeks.has(key)) weeks.set(key, { week: s.week, block: s.block, sessions: [] });
     weeks.get(key).sessions.push(s);
   }
-  const fullWeeks = [...weeks.values()].filter((w) => w.sessions.every((s) => s.status !== "todo"));
+  const fullWeeks = [...weeks.values()].filter((w) => w.sessions.every(counts));
   xp += fullWeeks.length * XP.fullWeek;
 
   const lastDoneIndex = sessions.findLastIndex((s) => s.status !== "todo");
@@ -229,7 +231,7 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
   let bestStreak = 0;
   let missIndex = 0;
   sessions.slice(0, lastDoneIndex + 1).forEach((s) => {
-    if (s.status === "todo") return (streak = 0);
+    if (!counts(s)) return (streak = 0);
     if (s.programIndex === currentIndex && s.date) {
       for (; missIndex < misses.length && misses[missIndex] < mondayOf(s.date); missIndex++) streak = 0;
     }
@@ -284,8 +286,8 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
 
   // --- Badges
   const blockNames = [...new Set(current.map((s) => s.block))];
-  const doneCount = sessions.filter((s) => s.status !== "todo").length;
-  const currentDone = current.filter((s) => s.status !== "todo").length;
+  const doneCount = sessions.filter(counts).length;
+  const currentDone = current.filter(counts).length;
   const liftTonnage = (lift) => sessions.flatMap((s) => s.exercises).filter((x) => x.done && x.lift === lift).reduce((a, x) => a + x.tonnage, 0);
 
   const badges = [
@@ -306,7 +308,7 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
         icon: isDeload ? "🧘" : "🏰",
         name: isDeload ? "Deload honoré" : `${name} conquis`,
         desc: isDeload ? "Faire toutes les séances de deload (oui, ça compte)" : `Toutes les séances de ${name}`,
-        progress: list.filter((s) => s.status !== "todo").length,
+        progress: list.filter(counts).length,
         goal: list.length,
       };
     }),

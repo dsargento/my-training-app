@@ -174,3 +174,21 @@ test("la force ne porte que sur le programme en cours", async () => {
   const g = computeGame(r.entries, info, r.firstSeen, r.currentIndex, "2026-12-02", {}, athlete);
   assert.equal(g.strength.exercises[0].best, Math.round((100 / 0.811) * 10) / 10);
 });
+
+test("séance entièrement sautée : la suivante devient la prochaine quête, sans compter comme faite", async () => {
+  const { completeSessionsOnly } = await import("../src/parser.js");
+  const { entries, info } = program([[[["Squat", 3, 5, "RPE 8", "100"]], [["Bench", 3, 5, "RPE 8", "x"]], [["Deadlift", 3, 5, "RPE 8"]]]]);
+  const g = computeGame(completeSessionsOnly(entries), info, {}, 0, "2026-12-03");
+  assert.equal(g.map[1].status, "skipped");
+  assert.equal(g.next.key, "S1-J3");
+  assert.equal(g.sessionsDone, 1);
+  assert.equal(g.streak, 0); // sauter une séance casse la série
+});
+
+test("séance en cours de remplissage : elle reste la prochaine quête", async () => {
+  const { completeSessionsOnly } = await import("../src/parser.js");
+  const { entries, info } = program([[[["Squat", 3, 5, "RPE 8", "100"], ["Bench", 3, 5, "RPE 8"]], [["Deadlift", 3, 5, "RPE 8"]]]]);
+  const g = computeGame(completeSessionsOnly(entries), info, {}, 0, "2026-12-03");
+  assert.equal(g.next.key, "S1-J1");
+  assert.equal(g.xp, 0);
+});
