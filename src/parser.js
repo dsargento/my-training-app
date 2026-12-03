@@ -31,6 +31,11 @@ function parseEntry(raw) {
   const loads = perSet(loadList(raw.load), sets || loadList(raw.load).length);
   // Les pourcentages ("67%") ne sont pas des RPE ; un RPE est entre 1 et 10.
   const rpes = /%/.test(raw.intensity) ? [] : perSet(numberList(raw.intensity).filter((n) => n <= 10), sets);
+  // Pourcentage du 1RM ("67%", "65/70/75%") ; une baisse relative ("-5% Load Drop") n'en est pas un.
+  const isPercent = /%/.test(raw.intensity) && !/-\s*\d|drop|baisse/i.test(raw.intensity);
+  // Seuls les nombres devant un "%" comptent : "70% (of E1RM)" ne doit pas lire le 1 de E1RM.
+  const percentText = clean(raw.intensity).split("%").slice(0, -1).join("/");
+  const percents = isPercent ? perSet(numberList(percentText).filter((n) => n >= 30 && n <= 105), sets) : [];
   return {
     sets,
     reps,
@@ -40,6 +45,7 @@ function parseEntry(raw) {
     rest: parseInt(raw.rest, 10) || null,
     loads,
     rpes,
+    percents,
     done: clean(raw.load) !== "",
     tonnage: loads.reduce((sum, load) => sum + load * reps, 0),
   };

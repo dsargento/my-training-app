@@ -34,7 +34,7 @@ Un onglet par bloc, un groupe de colonnes par semaine :
 
 - **Source** : `SHEET_SOURCE` = chemin d'un `.xlsx` ou lien Google Sheets (partagé « Toute personne disposant du lien »).
 - **Règle** : un exercice est fait dès que sa case **Load** est remplie (`120/130/135` = une charge par série).
-- **Table de charges** : pour chaque exercice, le 1RM est estimé à partir de sa séance la plus récente (charge notée + RPE prévu), puis croisé reps (1-12) × RPE (5-10). Les charges suggérées de la prochaine séance viennent de la même table.
+- **Table de charges** : pour chaque exercice, le 1RM est estimé à partir de sa séance la plus récente (charge notée + RPE prévu), puis croisé reps (1-12) × RPE (5-10). Les charges suggérées de la prochaine séance viennent de la même table ; en pourcentage (`70%`, `65/70/75%`), c'est ce pourcentage du 1RM estimé de l'exercice, ou à défaut du mouvement de compétition (`-5% Load Drop` est ignoré).
 - **Dates** : le tableur n'en contient pas, une séance est datée du jour où l'appli la voit faite pour la première fois (`data/state.json`).
 - **Séances ratées** : le programme en cours prévoit autant de séances par semaine que de jours (`Day N`). Une semaine terminée avec moins de séances, comptées à la date de la synchro qui les a vues (d'où `AUTO_SYNC_MINUTES`), remet l'enchaînement à zéro. La semaine de début du programme et la semaine en cours ne sont pas jugées.
 - **Notifications** (`NTFY_URL`, facultatif) : via [ntfy](https://ntfy.sh), un message après une synchro qui apporte un record, un niveau ou un succès, et un rappel le jour où il reste autant de séances à faire que de jours dans la semaine.

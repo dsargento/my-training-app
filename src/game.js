@@ -263,10 +263,15 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
   );
 
   // Charges suggérées pour la prochaine séance : mêmes données que les tables.
+  // En RPE, via la table ; en pourcentage, sur le 1RM estimé de l'exercice, à défaut celui du mouvement de compétition.
+  const competitionTable = (lift) => Object.values(loadTables).find((t) => t.competition && latest[t.name]?.x.lift === lift);
   if (next) {
     for (const x of next.exercises) {
       const table = loadTables[x.canonical];
-      x.suggested = table && x.rpes.length ? x.rpes.map((rpe) => loadAt(table.e1rm, x.reps, rpe)) : null;
+      const base = table ?? (x.lift !== "other" ? competitionTable(x.lift) : null);
+      x.suggested = table && x.rpes.length ? x.rpes.map((rpe) => loadAt(table.e1rm, x.reps, rpe))
+        : base && x.percents?.length ? x.percents.map((pct) => roundTo((base.e1rm * pct) / 100, 2.5))
+        : null;
       x.recordWithinReach = !x.done && recordWithinReach(best[x.canonical], x);
     }
   }
