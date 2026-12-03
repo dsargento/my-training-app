@@ -1,4 +1,5 @@
 // Moteur de jeu : tout est calculé ici de façon déterministe (l'IA ne touche pas aux points).
+import { computeBody } from "./body.js";
 
 // Table RPE (Tuchscherer) : % du 1RM selon les "reps effectives" = reps + (10 - RPE).
 const RPE_TABLE = [1, 0.955, 0.922, 0.892, 0.863, 0.837, 0.811, 0.786, 0.762, 0.739, 0.707, 0.68, 0.653, 0.626, 0.599];
@@ -323,6 +324,7 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
     sessionsPerWeek,
     missedWeeks,
     thisWeek,
+    body: computeBody(sessions, today),
     next,
     bosses,
     records,

@@ -176,6 +176,27 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 48px; display: grid;
 }
 .toast.error { border-color: var(--red); }
 
+/* Corps du guerrier */
+.body-intro { margin: -8px 0 14px; }
+.body-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.body-figures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.body-figures figure { margin: 0; text-align: center; }
+.body-figures svg { width: 100%; max-height: 340px; }
+.body-neutral { fill: var(--panel-2); stroke: var(--line); stroke-width: 1; }
+.body-zone { fill: var(--gold); stroke: var(--line); stroke-width: 1; cursor: pointer; transition: fill-opacity 0.3s; }
+.body-zone[fill-opacity="0.00"] { fill: var(--panel-2); fill-opacity: 1; stroke-dasharray: 3 2; }
+.body-zone.fresh { filter: drop-shadow(0 0 calc(var(--glow) * 5px) rgba(245, 184, 61, calc(var(--glow) * 0.9))); }
+.body-zone.selected { stroke: var(--text); stroke-width: 1.6; }
+.body-detail { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.body-detail p { margin: 6px 0 0; }
+.body-detail-name { font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 8px; }
+.body-level { color: var(--gold); font-size: 0.85rem; font-weight: 500; }
+.body-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.body-chip { display: inline-flex; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 0.82rem; cursor: pointer; }
+.body-chip b { color: var(--gold); }
+.body-chip.selected { border-color: var(--gold); background: var(--gold-soft); }
+@media (max-width: 800px) { .body-map { grid-template-columns: 1fr; } }
+
 @media (max-width: 800px) {
   .grid-2 { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: repeat(2, 1fr); }

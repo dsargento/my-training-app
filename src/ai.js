@@ -1,6 +1,7 @@
 // Couche IA : (1) comprendre les noms d'exercices du tableur, (2) jouer le coach.
 // Sans clé API, l'appli tourne quand même avec un classement par mots-clés et sans coach.
 import Anthropic from "@anthropic-ai/sdk";
+import { musclesByKeywords, ZONE_IDS } from "./body.js";
 
 const MODEL = "claude-opus-5-5";
 
@@ -41,7 +42,7 @@ const EXERCISE_SCHEMA = {
           canonical: { type: "string", description: "Nom canonique en français ; deux variantes identiques doivent avoir le même" },
           lift: { type: "string", enum: LIFTS },
           competition: { type: "boolean", description: "Vrai uniquement pour le mouvement de compétition lui-même" },
-          muscles: { type: "array", items: { type: "string" } },
+          muscles: { type: "array", items: { type: "string", enum: ZONE_IDS }, description: "Zones travaillées, la principale en premier" },
           emoji: { type: "string" },
         },
         required: ["raw", "canonical", "lift", "competition", "muscles", "emoji"],
@@ -69,14 +70,14 @@ export function classifyByKeywords(name) {
     canonical: competition ? COMPETITION_NAMES[lift] : base.replace(/^./, (c) => c.toUpperCase()),
     lift,
     competition,
-    muscles: [],
+    muscles: musclesByKeywords(name, lift),
     emoji: { squat: "🦵", bench: "💪", deadlift: "🏗️", other: "🏋️" }[lift],
     source: "mots-clés",
   };
 }
 
 // Version du classement IA : à augmenter quand les consignes changent, pour que tout soit reclassé une fois.
-export const CLASSIFIER_VERSION = 2;
+export const CLASSIFIER_VERSION = 3;
 
 // À (re)classer : un nom jamais vu, classé par mots-clés alors que l'IA est disponible, ou avec d'anciennes consignes.
 export const needsClassification = (info) =>
@@ -128,6 +129,7 @@ function classifyWithAi(names, known) {
       "Les exercices d'assistance qui travaillent les mêmes muscles sans être ce mouvement sont `other` : développé militaire, " +
       "développé incliné, presse à cuisses, hack squat, squat bulgare, leg extension, rowing. " +
       "`competition` = vrai seulement pour la version de compétition exacte. " +
+      "`muscles` = 1 à 4 zones travaillées, la principale en premier. " +
       "`emoji` = un emoji lié au sport ou au mouvement, jamais un drapeau ni un symbole sans rapport.",
     prompt: `${context}Exercices à classer :\n${names.map((n) => `- ${n}`).join("\n")}`,
     effort: "low",

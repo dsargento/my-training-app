@@ -206,6 +206,109 @@ function renderBadges(badges) {
     .join("");
 }
 
+// --- Corps : un mannequin de face et de dos, chaque zone dorée selon son niveau, un halo si elle a été travaillée récemment.
+// Formes dessinées sur une grille de 120 × 250 ; les parties sans zone (tête, mains…) restent neutres.
+const FIGURES = {
+  face: [
+    ["", "circle", { cx: 60, cy: 22, r: 13 }],
+    ["", "rect", { x: 54, y: 33, width: 12, height: 9, rx: 3 }],
+    ["epaules", "ellipse", { cx: 36, cy: 52, rx: 11, ry: 9 }],
+    ["epaules", "ellipse", { cx: 84, cy: 52, rx: 11, ry: 9 }],
+    ["pectoraux", "rect", { x: 41, y: 45, width: 18, height: 21, rx: 7 }],
+    ["pectoraux", "rect", { x: 61, y: 45, width: 18, height: 21, rx: 7 }],
+    ["abdominaux", "rect", { x: 47, y: 69, width: 26, height: 38, rx: 7 }],
+    ["biceps", "ellipse", { cx: 28, cy: 78, rx: 6.5, ry: 14 }],
+    ["biceps", "ellipse", { cx: 92, cy: 78, rx: 6.5, ry: 14 }],
+    ["", "ellipse", { cx: 24, cy: 108, rx: 5, ry: 14 }],
+    ["", "ellipse", { cx: 96, cy: 108, rx: 5, ry: 14 }],
+    ["", "circle", { cx: 22, cy: 127, r: 5 }],
+    ["", "circle", { cx: 98, cy: 127, r: 5 }],
+    ["", "rect", { x: 44, y: 108, width: 32, height: 15, rx: 6 }],
+    ["quadriceps", "ellipse", { cx: 48, cy: 152, rx: 10, ry: 28 }],
+    ["quadriceps", "ellipse", { cx: 72, cy: 152, rx: 10, ry: 28 }],
+    ["adducteurs", "ellipse", { cx: 56.5, cy: 138, rx: 3.5, ry: 14 }],
+    ["adducteurs", "ellipse", { cx: 63.5, cy: 138, rx: 3.5, ry: 14 }],
+    ["", "ellipse", { cx: 48, cy: 206, rx: 7, ry: 22 }],
+    ["", "ellipse", { cx: 72, cy: 206, rx: 7, ry: 22 }],
+    ["", "ellipse", { cx: 47, cy: 233, rx: 8, ry: 4 }],
+    ["", "ellipse", { cx: 73, cy: 233, rx: 8, ry: 4 }],
+  ],
+  dos: [
+    ["", "circle", { cx: 60, cy: 22, r: 13 }],
+    ["trapezes", "path", { d: "M46 36 L74 36 L84 50 L60 70 L36 50 Z" }],
+    ["epaules", "ellipse", { cx: 35, cy: 54, rx: 10, ry: 9 }],
+    ["epaules", "ellipse", { cx: 85, cy: 54, rx: 10, ry: 9 }],
+    ["dorsaux", "path", { d: "M41 60 L58 72 L57 100 L46 95 Z" }],
+    ["dorsaux", "path", { d: "M79 60 L62 72 L63 100 L74 95 Z" }],
+    ["lombaires", "rect", { x: 49, y: 96, width: 22, height: 15, rx: 6 }],
+    ["triceps", "ellipse", { cx: 28, cy: 78, rx: 6.5, ry: 14 }],
+    ["triceps", "ellipse", { cx: 92, cy: 78, rx: 6.5, ry: 14 }],
+    ["", "ellipse", { cx: 24, cy: 108, rx: 5, ry: 14 }],
+    ["", "ellipse", { cx: 96, cy: 108, rx: 5, ry: 14 }],
+    ["", "circle", { cx: 22, cy: 127, r: 5 }],
+    ["", "circle", { cx: 98, cy: 127, r: 5 }],
+    ["fessiers", "ellipse", { cx: 50, cy: 123, rx: 10.5, ry: 11 }],
+    ["fessiers", "ellipse", { cx: 70, cy: 123, rx: 10.5, ry: 11 }],
+    ["ischios", "ellipse", { cx: 49, cy: 160, rx: 9, ry: 24 }],
+    ["ischios", "ellipse", { cx: 71, cy: 160, rx: 9, ry: 24 }],
+    ["mollets", "ellipse", { cx: 49, cy: 204, rx: 7, ry: 17 }],
+    ["mollets", "ellipse", { cx: 71, cy: 204, rx: 7, ry: 17 }],
+    ["", "ellipse", { cx: 48, cy: 233, rx: 8, ry: 4 }],
+    ["", "ellipse", { cx: 72, cy: 233, rx: 8, ry: 4 }],
+  ],
+};
+const BODY_LEVEL_FULL = 16; // niveau où une zone est pleinement dorée
+let selectedZone = null;
+
+function figureSvg(view, zones) {
+  const shapes = FIGURES[view]
+    .map(([id, tag, attrs]) => {
+      const zone = zones.find((z) => z.id === id);
+      const attr = Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ");
+      if (!zone) return `<${tag} class="body-neutral" ${attr}/>`;
+      const glow = zone.freshness > 0 ? ` style="--glow:${zone.freshness.toFixed(2)}"` : "";
+      const fill = zone.xp ? 0.2 + 0.8 * Math.min(zone.level, BODY_LEVEL_FULL) / BODY_LEVEL_FULL : 0;
+      return `<${tag} class="body-zone${zone.freshness > 0 ? " fresh" : ""}${zone.id === selectedZone ? " selected" : ""}" data-zone="${zone.id}"
+        fill-opacity="${fill.toFixed(2)}"${glow} ${attr}><title>${esc(zone.name)} · niveau ${zone.level}</title></${tag}>`;
+    })
+    .join("");
+  return `<figure><svg viewBox="0 0 120 245" role="img" aria-label="Silhouette, vue de ${view === "face" ? "face" : "dos"}">${shapes}</svg>
+    <figcaption class="muted small">${view === "face" ? "Face" : "Dos"}</figcaption></figure>`;
+}
+
+function zoneDetail(z) {
+  if (!z.xp) {
+    return `<div class="body-detail-name">${esc(z.name)}</div>
+      <p class="muted">Territoire à conquérir : le premier exercice qui la travaille lui donnera ses premiers points.</p>`;
+  }
+  const last = z.lastTrained ? new Date(`${z.lastTrained}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "";
+  return `<div class="body-detail-name">${esc(z.name)} <span class="body-level">niv. ${z.level} · ${esc(z.title)}</span></div>
+    <div class="badge-bar"><i style="width:${(z.current / z.needed) * 100}%"></i></div>
+    <p class="muted small">${z.xp} XP · ${z.sets} séries · encore ${z.needed - z.current} XP avant le niveau ${z.level + 1}${last ? ` · dernière séance le ${last}` : ""}</p>
+    <p class="small">${z.exercises.map((x) => `${esc(x.emoji)} ${esc(x.name)}`).join(" · ")}</p>`;
+}
+
+function renderBody(zones) {
+  $("bodyCard").hidden = !zones?.some((z) => z.xp);
+  if ($("bodyCard").hidden) return;
+  selectedZone ??= [...zones].sort((a, b) => b.freshness - a.freshness || b.level - a.level)[0].id;
+  $("bodyFigures").innerHTML = figureSvg("face", zones) + figureSvg("dos", zones);
+  $("bodyDetail").innerHTML = zoneDetail(zones.find((z) => z.id === selectedZone));
+  $("bodyList").innerHTML = [...zones]
+    .sort((a, b) => b.level - a.level || b.xp - a.xp)
+    .map((z) => `<button class="body-chip${z.id === selectedZone ? " selected" : ""}" data-zone="${z.id}">
+      <span>${esc(z.name)}</span><b>${z.xp ? z.level : "–"}</b></button>`)
+    .join("");
+}
+
+// Toucher une zone (sur le mannequin ou dans la liste) affiche son détail.
+document.addEventListener("click", (event) => {
+  const zone = event.target.closest?.("[data-zone]")?.dataset.zone;
+  if (!zone || !previous?.body) return;
+  selectedZone = zone;
+  renderBody(previous.body);
+});
+
 const longDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 const placeText = (p) => (Number(p) === 1 ? "1er" : Number(p) ? `${p}e` : esc(p));
 
@@ -340,6 +443,7 @@ function render(g) {
   renderMap(g.map);
   renderTrophies(g.trophies, g.allTimeBests);
   renderBadges(g.badges);
+  renderBody(g.body);
   renderJournal(g.journal, g.programName);
   if (g.coach) {
     $("coach").classList.remove("muted");

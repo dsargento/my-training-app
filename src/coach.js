@@ -1,3 +1,5 @@
+import { musclesByKeywords, zoneOf } from "./body.js";
+
 // Coach sans IA : un bilan rédigé à partir des chiffres du jeu, recalculé à chaque synchro.
 // Priorité à la régularité, aux records et aux paliers ; les 1RM estimés restent au second plan.
 
@@ -80,6 +82,14 @@ export function staticCoach(game, today = new Date().toISOString().slice(0, 10))
   const challenges = planned.filter((x) => x.recordWithinReach);
   for (const x of challenges) {
     lines.push(`- 🎯 ${x.emoji} **${x.canonical}** à ${num(Math.max(...x.suggested.filter(Boolean)))} kg : record à la clé.`);
+  }
+  // La zone la moins avancée que la séance va travailler : une occasion, pas un reproche.
+  const zones = new Set(planned.flatMap((x) => (x.muscles?.length ? x.muscles : musclesByKeywords(x.name, x.lift)).map(zoneOf)));
+  const zone = (game.body ?? []).filter((z) => zones.has(z.id)).sort((a, b) => a.xp - b.xp)[0];
+  if (zone) {
+    lines.push(zone.xp
+      ? `- 🧍 Tes ${zone.name.toLowerCase()} (niv. ${zone.level}) en profitent : encore ${zone.needed - zone.current} XP avant le niveau ${zone.level + 1}.`
+      : `- 🧍 Premiers points pour tes ${zone.name.toLowerCase()} : un nouveau territoire sur le mannequin.`);
   }
   const weekLeft = game.map.filter((s) => s.week === next.week && s.status === "todo");
   if (weekLeft.length === 1) lines.push(`- 📅 Dernière séance de la semaine ${next.week} : boucle-la pour +150 XP.`);
