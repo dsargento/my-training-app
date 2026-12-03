@@ -6,6 +6,7 @@ import { loadWorkbook } from "./src/source.js";
 import { parseWorkbook } from "./src/parser.js";
 import { computeGame, computeTrophies, upcomingMeet } from "./src/game.js";
 import { aiEnabled, classifyExercises, coachReport } from "./src/ai.js";
+import { staticCoach } from "./src/coach.js";
 import { readState, writeState } from "./src/store.js";
 import { loadMeets } from "./src/openpowerlifting.js";
 import { importPrograms, syncProgram } from "./src/programs.js";
@@ -67,7 +68,10 @@ function sync() {
   running ??= (async () => {
     try {
       const { game, state } = await buildGame();
-      saveSnapshot({ ...game, aiEnabled: aiEnabled(), coach: state.coach, syncedAt: new Date().toISOString() });
+      const at = new Date().toISOString();
+      // Sans IA, le coach rédige son bilan à partir des chiffres, à chaque synchro.
+      const coach = aiEnabled() && state.coach ? state.coach : { text: staticCoach(game), at };
+      saveSnapshot({ ...game, aiEnabled: aiEnabled(), coach, syncedAt: at });
       return { game, state };
     } finally {
       running = null;

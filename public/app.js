@@ -341,9 +341,11 @@ function render(g) {
   renderTrophies(g.trophies, g.allTimeBests);
   renderBadges(g.badges);
   renderJournal(g.journal, g.programName);
-  if (g.coach) $("coach").innerHTML = markdown(g.coach.text);
+  if (g.coach) {
+    $("coach").classList.remove("muted");
+    $("coach").innerHTML = markdown(g.coach.text);
+  }
   $("coachBtn").hidden = !g.aiEnabled;
-  if (!g.aiEnabled) $("coach").textContent = "Ajoute ta clé ANTHROPIC_API_KEY dans le fichier .env pour réveiller le coach.";
   // Un visiteur voit la page telle qu'à la dernière synchro ; le cadenas signale ce qui demande le mot de passe.
   const lock = g.authed ? "" : "🔒 ";
   $("sync").textContent = `${lock || "⟳ "}Synchroniser`;
