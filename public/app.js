@@ -348,28 +348,50 @@ function render(g) {
   $("coachBtn").hidden = !g.aiEnabled;
   // Un visiteur voit la page telle qu'à la dernière synchro ; le cadenas signale ce qui demande le mot de passe.
   const lock = g.authed ? "" : "🔒 ";
+  // Avec la synchro automatique, le serveur relit le tableur tout seul : plus besoin du bouton.
+  $("sync").hidden = Boolean(g.autoSyncMinutes);
   $("sync").textContent = `${lock || "⟳ "}Synchroniser`;
   $("coachBtn").textContent = `${lock}Demander un bilan`;
-  $("syncedAt").textContent = g.syncedAt
-    ? `Synchro : ${new Date(g.syncedAt).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
-    : "";
+  const when = g.syncedAt && new Date(g.syncedAt).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  $("syncedAt").textContent = when ? `${g.autoSyncMinutes ? "Synchro auto" : "Synchro"} : ${when}` : "";
 }
 
-function announceChanges(g) {
-  const gained = g.xp - previous.xp;
-  const newRecords = g.records.filter((r) => !previous.records.some((p) => p.id === r.id));
-  const newBadges = g.badges.filter((b) => b.unlocked && !previous.badges.find((p) => p.id === b.id)?.unlocked);
-  if (g.level > previous.level) toast(`🎉 Niveau ${g.level} ! Tu es désormais ${g.title}.`);
+// Ce que ce navigateur a déjà vu : les nouveautés d'une synchro automatique sont annoncées à l'ouverture suivante.
+const SEEN_KEY = "sport-quest:seen";
+const seenOf = (g) => ({ xp: g.xp, level: g.level, records: g.records.map((r) => r.id), badges: g.badges.filter((b) => b.unlocked).map((b) => b.id) });
+
+function readSeen() {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function remember(g) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seenOf(g)));
+  } catch {}
+}
+
+function announceChanges(g, seen, quiet = false) {
+  const gained = g.xp - seen.xp;
+  const newRecords = g.records.filter((r) => !seen.records.includes(r.id));
+  const newBadges = g.badges.filter((b) => b.unlocked && !seen.badges.includes(b.id));
+  if (g.level > seen.level) toast(`🎉 Niveau ${g.level} ! Tu es désormais ${g.title}.`);
   else if (newRecords.length) toast(`🏆 Nouveau record : ${newRecords.map(recordDetail).join(" · ")}`);
   else if (newBadges.length) toast(`🏅 Succès débloqué : ${newBadges.map((b) => b.name).join(", ")}`);
   else if (gained > 0) toast(`+${gained} XP`);
-  else toast("Synchronisé, rien de nouveau.");
+  else if (!quiet) toast("Synchronisé, rien de nouveau.");
 }
 
 async function load() {
   try {
     previous = await api("/api/game");
     render(previous);
+    const seen = readSeen();
+    if (seen) announceChanges(previous, seen, true);
+    remember(previous);
   } catch (err) {
     toast(err.message, true);
   }
@@ -379,8 +401,9 @@ $("sync").addEventListener("click", async () => {
   $("sync").disabled = true;
   try {
     const g = await withLogin(() => api("/api/sync", { method: "POST" }));
-    if (previous) announceChanges(g);
+    if (previous) announceChanges(g, seenOf(previous));
     render(g);
+    remember(g);
     previous = g;
   } catch (err) {
     toast(err.message, true);
@@ -407,3 +430,7 @@ $("coachBtn").addEventListener("click", async () => {
 });
 
 load();
+// Page restée ouverte (téléphone en poche à la salle) : on recharge en y revenant, pour voir la dernière synchro.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") load();
+});

@@ -49,6 +49,11 @@ export function staticCoach(game, today = new Date().toISOString().slice(0, 10))
       ? `${game.streak} séances enchaînées sans en sauter, ta meilleure série 🔥`
       : `${game.streak} séances enchaînées (record : ${game.bestStreak}) 🔥`);
   }
+  // Seule la dernière semaine jugée intéresse : les plus anciennes sont déjà digérées.
+  const miss = game.missedWeeks?.at(-1);
+  if (miss && daysBetween(miss.week, today) < 14) {
+    notes.push(`Semaine dernière : ${miss.done}/${game.sessionsPerWeek} séances, la série repart de zéro. Cette semaine, vise les ${game.sessionsPerWeek}.`);
+  }
   notes.push(`${game.sessionsDone}/${game.sessionsTotal} séances du programme faites.`);
   // XP moyen des dernières séances pour estimer le prochain niveau.
   const recent = game.journal.slice(0, 5);

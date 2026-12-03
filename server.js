@@ -44,7 +44,7 @@ async function buildGame() {
   state.openpowerlifting = await loadMeets(process.env.OPENPOWERLIFTING_USER, state.openpowerlifting);
   writeState(state);
 
-  const game = computeGame(entries, state.exercises, firstSeen, currentIndex);
+  const game = computeGame(entries, state.exercises, firstSeen, currentIndex, today);
   game.programName = PROGRAM_NAME;
   game.trophies = computeTrophies(state.openpowerlifting?.meets ?? [], NEXT_MEET);
   return { game, state };
@@ -80,6 +80,11 @@ function sync() {
   return running;
 }
 
+// Synchro automatique (facultative) : les séances sont datées au plus tard AUTO_SYNC_MINUTES après avoir été remplies.
+const AUTO_SYNC_MINUTES = Number(process.env.AUTO_SYNC_MINUTES) || 0;
+const autoSync = () => sync().catch((err) => console.warn(`Synchro automatique impossible : ${err.message}`));
+if (AUTO_SYNC_MINUTES > 0) setInterval(autoSync, AUTO_SYNC_MINUTES * 60 * 1000);
+
 const app = express();
 // Derrière un reverse proxy : vraie IP (anti force brute) et HTTPS d'origine (cookie sécurisé).
 // TRUST_PROXY prend les valeurs d'Express ("loopback", un nombre de proxys, des IP…) ; par défaut, un proxy local seulement.
@@ -101,6 +106,7 @@ const view = (req) => ({
   trophies: snapshot?.trophies && { ...snapshot.trophies, next: upcomingMeet(NEXT_MEET) },
   authed: isAuthed(req),
   authRequired,
+  autoSyncMinutes: AUTO_SYNC_MINUTES,
 });
 
 app.get("/api/game", route(async (req, res) => {
@@ -134,5 +140,6 @@ app.listen(PORT, (err) => {
     process.exit(1);
   }
   console.log(`Sport Quest → http://localhost:${PORT}  (source : ${SOURCE}, IA : ${aiEnabled() ? "oui" : "non"})`);
+  if (AUTO_SYNC_MINUTES > 0) autoSync();
   if (!authRequired) console.warn("⚠️  SYNC_PASSWORD absent : synchro et coach ouverts à tous. À définir avant toute mise en ligne.");
 });

@@ -25,6 +25,14 @@ export function estimate1RM(entry) {
 
 const roundTo = (value, step) => Math.round(value / step) * step;
 
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+// Lundi de la semaine d'une date "AAAA-MM-JJ", en millisecondes (UTC).
+function mondayOf(day) {
+  const ms = Date.parse(`${day}T00:00:00Z`);
+  return ms - ((new Date(ms).getUTCDay() + 6) % 7) * 24 * 3600 * 1000;
+}
+
 const TABLE_REPS = Array.from({ length: 12 }, (_, i) => i + 1);
 const TABLE_RPES = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -102,7 +110,7 @@ function recordWithinReach(b, x) {
   return top > b.load || (atReps != null && top > atReps);
 }
 
-export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0) {
+export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, today = isoDay(Date.now())) {
   const info = (name) => exerciseInfo[name] ?? { canonical: name, lift: "other", competition: false, emoji: "🏋️" };
 
   // --- Séances, dans l'ordre du programme
@@ -186,16 +194,37 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0) 
   const fullWeeks = [...weeks.values()].filter((w) => w.sessions.every((s) => s.status !== "todo"));
   xp += fullWeeks.length * XP.fullWeek;
 
-  // --- Enchaînement : séances faites d'affilée dans l'ordre du programme
+  const lastDoneIndex = sessions.findLastIndex((s) => s.status !== "todo");
+  const next = sessions.find((s, i) => i > lastDoneIndex) ?? null;
+
+  // --- Semaines ratées : le tableur n'a pas de dates, une séance compte pour la semaine où une synchro l'a vue faite.
+  // Le programme en cours prévoit N séances par semaine ; une semaine terminée avec moins de N séances en rate.
+  // La semaine du début du programme et celle de la dernière synchro (pas finie) ne sont pas jugées.
+  const sessionsPerWeek = Math.max(0, ...current.map((s) => s.day));
+  const currentDates = current.filter((s) => s.date).map((s) => s.date).sort();
+  const missedWeeks = [];
+  if (currentDates.length) {
+    const lastWeek = next ? mondayOf(today) : mondayOf(currentDates.at(-1)) + WEEK_MS; // programme fini : plus rien à rater
+    for (let week = mondayOf(currentDates[0]) + WEEK_MS; week < lastWeek; week += WEEK_MS) {
+      const done = currentDates.filter((d) => mondayOf(d) === week).length;
+      if (done < sessionsPerWeek) missedWeeks.push({ week: isoDay(week), done, missed: sessionsPerWeek - done });
+    }
+  }
+
+  // --- Enchaînement : séances faites d'affilée dans l'ordre du programme ; une séance sautée ou une semaine ratée remet à zéro.
+  const misses = missedWeeks.map((w) => Date.parse(w.week));
   let streak = 0;
   let bestStreak = 0;
-  for (const s of sessions) {
-    streak = s.status === "todo" ? 0 : streak + 1;
+  let missIndex = 0;
+  sessions.slice(0, lastDoneIndex + 1).forEach((s) => {
+    if (s.status === "todo") return (streak = 0);
+    if (s.programIndex === currentIndex && s.date) {
+      for (; missIndex < misses.length && misses[missIndex] < mondayOf(s.date); missIndex++) streak = 0;
+    }
+    streak += 1;
     bestStreak = Math.max(bestStreak, streak);
-  }
-  const lastDoneIndex = sessions.findLastIndex((s) => s.status !== "todo");
-  const currentStreak = lastDoneIndex < 0 ? 0 : sessions.slice(0, lastDoneIndex + 1).reverse().findIndex((s) => s.status === "todo");
-  const next = sessions.find((s, i) => i > lastDoneIndex) ?? null;
+  });
+  if (missIndex < misses.length) streak = 0; // semaine ratée depuis la dernière séance
 
   // --- Boss : 1RM estimé des trois mouvements de compétition, semaine par semaine
   const bosses = ["squat", "bench", "deadlift"].map((lift) => {
@@ -273,8 +302,10 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0) 
     sessionsTotal: current.length,
     perfectSessions,
     fullWeeks: fullWeeks.length,
-    streak: currentStreak < 0 ? lastDoneIndex + 1 : currentStreak,
+    streak,
     bestStreak,
+    sessionsPerWeek,
+    missedWeeks,
     next,
     bosses,
     records,
