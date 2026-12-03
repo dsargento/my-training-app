@@ -54,22 +54,3 @@ test("niveau, records et succès regroupés dans un seul message", async () => {
   assert.equal(received[0].body.split("\n").length, 4);
   assert.match(received[0].body, /Squat : 150,5 kg × 3/);
 });
-
-const week = (done, judged = true) => ({ sessionsPerWeek: 4, thisWeek: { week: "2026-12-07", done, judged } });
-
-test("rappel : seulement quand il reste autant de séances que de jours", async () => {
-  received.length = 0;
-  assert.equal(await notify.remindWeek(week(1), "2026-12-08", null, 10), null); // mardi : 3 séances, 6 jours
-  assert.equal(await notify.remindWeek(week(1), "2026-12-11", null, 10), "2026-12-07"); // vendredi : 3 et 3
-  assert.equal(received.length, 1);
-  assert.match(received[0].body, /une séance par jour/);
-});
-
-test("rappel : une fois par semaine, jamais la nuit, pas si la semaine ne compte pas", async () => {
-  received.length = 0;
-  assert.equal(await notify.remindWeek(week(1), "2026-12-11", "2026-12-07", 10), "2026-12-07");
-  assert.equal(await notify.remindWeek(week(0), "2026-12-12", null, 23), null);
-  assert.equal(await notify.remindWeek(week(0, false), "2026-12-12", null, 10), null);
-  assert.equal(await notify.remindWeek(week(4), "2026-12-13", null, 10), null);
-  assert.equal(received.length, 0);
-});

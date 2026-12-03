@@ -221,14 +221,6 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
     }
   }
 
-  // Semaine en cours (pour les rappels) : séances déjà faites, et si elle comptera (pas la semaine de début du programme).
-  const thisMonday = mondayOf(today);
-  const thisWeek = {
-    week: isoDay(thisMonday),
-    done: currentDates.filter((d) => mondayOf(d) === thisMonday).length,
-    judged: Boolean(next) && currentDates.length > 0 && thisMonday > mondayOf(currentDates[0]),
-  };
-
   // --- Enchaînement : séances faites d'affilée dans l'ordre du programme ; une séance sautée ou une semaine ratée remet à zéro.
   const misses = missedWeeks.map((w) => Date.parse(w.week));
   let streak = 0;
@@ -331,7 +323,6 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
     bestStreak,
     sessionsPerWeek,
     missedWeeks,
-    thisWeek,
     body: computeBody(sessions, today),
     strength: computeStrength(current, athlete, { trainingMaxes, allSessions: sessions }),
     next,

@@ -7,7 +7,7 @@ import { completeSessionsOnly, parseTrainingMaxes, parseWorkbook } from "./src/p
 import { computeGame, computeTrophies, upcomingMeet } from "./src/game.js";
 import { aiEnabled, classifyByKeywords, classifyExercises, coachReport, needsClassification } from "./src/ai.js";
 import { staticCoach } from "./src/coach.js";
-import { notifyEnabled, notifyProgress, remindWeek } from "./src/notify.js";
+import { notifyEnabled, notifyProgress } from "./src/notify.js";
 import { athleteFrom } from "./src/strength.js";
 import { readState, writeState } from "./src/store.js";
 import { loadMeets } from "./src/openpowerlifting.js";
@@ -57,7 +57,7 @@ async function buildGame() {
   const game = computeGame(entries, state.exercises, firstSeen, currentIndex, today, trainingMaxes, athlete);
   game.programName = PROGRAM_NAME;
   game.trophies = computeTrophies(state.openpowerlifting?.meets ?? [], NEXT_MEET);
-  return { game, state, today };
+  return { game, state };
 }
 
 // Dernier état calculé : la page publique le lit sans rien déclencher ; seule la synchro (protégée) le recalcule.
@@ -81,22 +81,16 @@ let running = null;
 function sync() {
   running ??= (async () => {
     try {
-      const { game, state, today } = await buildGame();
+      const { game, state } = await buildGame();
       const at = new Date().toISOString();
       // Le bilan IA tant qu'il correspond aux séances ; sinon le coach statique, réécrit à chaque synchro.
       const aiCoachCurrent = aiEnabled() && state.coach?.hash === journalHash(game);
       const coach = aiCoachCurrent ? state.coach : { text: staticCoach(game), at };
-      const before = snapshot;
-      let remindedWeek = before?.remindedWeek ?? null;
       if (notifyEnabled()) {
         // Une notification ratée ne doit pas faire échouer la synchro.
-        await notifyProgress(before, game).catch((err) => console.warn(`Notification impossible : ${err.message}`));
-        remindedWeek = await remindWeek(game, today, remindedWeek).catch((err) => {
-          console.warn(`Rappel impossible : ${err.message}`);
-          return remindedWeek;
-        });
+        await notifyProgress(snapshot, game).catch((err) => console.warn(`Notification impossible : ${err.message}`));
       }
-      saveSnapshot({ ...game, aiEnabled: aiEnabled(), coach, syncedAt: at, remindedWeek });
+      saveSnapshot({ ...game, aiEnabled: aiEnabled(), coach, syncedAt: at });
       return { game, state };
     } finally {
       running = null;

@@ -80,7 +80,6 @@ test("semaines ratées : ni la semaine de début ni la semaine en cours ne sont 
   const g = computeGame(entries, info, { "S1-J1": "2026-12-03" }, 0, "2026-12-05");
   assert.deepEqual(g.missedWeeks, []);
   assert.equal(g.streak, 1);
-  assert.deepEqual(g.thisWeek, { week: "2026-11-30", done: 1, judged: false });
 });
 
 test("semaines complètes : la série continue", () => {
