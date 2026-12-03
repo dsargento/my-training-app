@@ -42,7 +42,9 @@ test("classement par mots-clés : mouvement, compétition, notes entre parenthè
 test("avec une clé, les exercices classés par mots-clés sont à reclasser par l'IA", () => {
   assert.equal(ai.needsClassification(undefined), true);
   assert.equal(ai.needsClassification({ source: "mots-clés" }), true);
-  assert.equal(ai.needsClassification({ source: "ia" }), false);
+  assert.equal(ai.needsClassification({ source: "ia", version: ai.CLASSIFIER_VERSION }), false);
+  assert.equal(ai.needsClassification({ source: "ia", version: ai.CLASSIFIER_VERSION - 1 }), true); // anciennes consignes
+  assert.equal(ai.needsClassification({ source: "ia" }), true);
 });
 
 test("l'IA unifie les écritures d'un même exercice, et reçoit les noms déjà utilisés", async () => {
@@ -53,12 +55,14 @@ test("l'IA unifie les écritures d'un même exercice, et reçoit les noms déjà
   const result = await ai.classifyExercises(["2ct pause squat", "2ct Pause Squats", "Oublié"], ["Squat de compétition"]);
   assert.equal(result["2ct pause squat"].canonical, result["2ct Pause Squats"].canonical);
   assert.equal(result["2ct pause squat"].source, "ia");
+  assert.equal(result["2ct pause squat"].version, ai.CLASSIFIER_VERSION);
   assert.equal(result["Oublié"].source, "mots-clés"); // un nom oublié par le modèle retombe sur les mots-clés
 
   const [sent] = requests;
   assert.equal(sent.model, "claude-opus-5-5");
   assert.equal(sent.output_config.format.type, "json_schema");
   assert.match(sent.messages[0].content, /déjà utilisés[\s\S]*Squat de compétition[\s\S]*2ct Pause Squats/);
+  assert.match(sent.system, /variante directe[\s\S]*assistance[\s\S]*développé militaire/);
 });
 
 test("une réponse vaut pour les écritures identiques à la casse près", async () => {

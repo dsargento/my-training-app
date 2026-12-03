@@ -75,8 +75,12 @@ export function classifyByKeywords(name) {
   };
 }
 
-// À (re)classer : un nom jamais vu, ou classé par mots-clés alors que l'IA est maintenant disponible.
-export const needsClassification = (info) => !info || (aiEnabled() && info.source !== "ia");
+// Version du classement IA : à augmenter quand les consignes changent, pour que tout soit reclassé une fois.
+export const CLASSIFIER_VERSION = 2;
+
+// À (re)classer : un nom jamais vu, classé par mots-clés alors que l'IA est disponible, ou avec d'anciennes consignes.
+export const needsClassification = (info) =>
+  !info || (aiEnabled() && (info.source !== "ia" || info.version !== CLASSIFIER_VERSION));
 
 // known : noms canoniques déjà attribués par l'IA, pour que les nouvelles écritures retombent sur les mêmes.
 export async function classifyExercises(names, known = []) {
@@ -98,7 +102,7 @@ export async function classifyExercises(names, known = []) {
   const key = (name) => name.toLowerCase().replace(/\s+/g, " ").trim();
   const result = {};
   for (const ex of JSON.parse(text).exercises) {
-    for (const n of names) if (key(n) === key(ex.raw)) result[n] ??= { ...ex, raw: n, source: "ia" };
+    for (const n of names) if (key(n) === key(ex.raw)) result[n] ??= { ...ex, raw: n, source: "ia", version: CLASSIFIER_VERSION };
   }
   // Tout nom oublié par le modèle retombe sur le classement par mots-clés.
   for (const n of names) result[n] ??= classifyByKeywords(n);
@@ -118,8 +122,13 @@ function classifyWithAi(names, known) {
       "mais une variante (pause, tempo, high-bar) reste un exercice distinct de la version de compétition. " +
       "Exceptions : les notes entre parenthèses (« (% of E1RM) », « (seconds per side) ») ne changent pas l'exercice, " +
       "et « Competition pause bench » est le bench de compétition (toujours marqué en compète). " +
-      "`lift` = le mouvement de compétition auquel l'exercice se rattache (squat, bench, deadlift) ou other. " +
-      "`competition` = vrai seulement pour la version de compétition exacte.",
+      "`lift` = le mouvement de compétition (squat, bench, deadlift) dont l'exercice est une variante directe : " +
+      "le même mouvement à la barre, modifié par une pause, un tempo, une prise, des butées, la position de la barre " +
+      "ou des pieds (pause bench, tempo squat, Larsen press, Spoto press, squat barre haute, SSB, deficit ou stiff-leg deadlift). " +
+      "Les exercices d'assistance qui travaillent les mêmes muscles sans être ce mouvement sont `other` : développé militaire, " +
+      "développé incliné, presse à cuisses, hack squat, squat bulgare, leg extension, rowing. " +
+      "`competition` = vrai seulement pour la version de compétition exacte. " +
+      "`emoji` = un emoji lié au sport ou au mouvement, jamais un drapeau ni un symbole sans rapport.",
     prompt: `${context}Exercices à classer :\n${names.map((n) => `- ${n}`).join("\n")}`,
     effort: "low",
     schema: EXERCISE_SCHEMA,
