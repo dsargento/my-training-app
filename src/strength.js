@@ -53,11 +53,15 @@ const comparable = (x) => x.reference in SHARE && x.ratio > 0;
 const dotsFor = (kg, x, coef) => (kg / x.ratio / SHARE[x.reference]) * coef;
 const kgFor = (dots, x, coef) => roundTo((dots / coef) * SHARE[x.reference] * x.ratio, 2.5);
 
+const COMPETITION_NAMES = { squat: "Squat de compétition", bench: "Développé couché de compétition", deadlift: "Soulevé de terre de compétition" };
+
 // Force sur le programme en cours (sessions) : meilleure perf de chaque exercice comparable, 1RM estimé ou charge réussie
-// en compète depuis le début du programme pour les trois mouvements. Elle ne redescend pas pendant le programme et repart
-// avec le suivant. Force de chaque zone : moyenne des exercices qui la travaillent, pondérée par le rôle de la zone ; les
-// mouvements de compétition comptent double, leurs charges étant confirmées en compète, celles des variantes estimées.
-export function computeStrength(sessions, athlete) {
+// en compète depuis le début du programme. Pour les trois mouvements, le max de référence du tableur (trainingMaxes) sert
+// de point de départ tant qu'aucune perf du programme ne le remplace, même plus basse. La force ne redescend pas pendant
+// le programme et repart avec le suivant. Force de chaque zone : moyenne des exercices qui la travaillent, pondérée par le
+// rôle de la zone ; les mouvements de compétition comptent double, leurs charges étant confirmées en compète.
+// allSessions : tout l'historique, pour retrouver le classement des mouvements de compétition pas encore faits.
+export function computeStrength(sessions, athlete, { trainingMaxes = {}, allSessions = sessions } = {}) {
   if (!athlete) return null;
   const coef = dotsCoefficient(athlete.bodyweight, athlete.sex);
   const start = sessions.map((s) => s.date).filter(Boolean).sort()[0];
@@ -65,20 +69,30 @@ export function computeStrength(sessions, athlete) {
   for (const s of sessions) {
     for (const x of s.exercises) {
       if (!x.done || !comparable(x)) continue;
-      const ex = (exercises[x.canonical] ??= { x, best: 0 });
+      const ex = (exercises[x.canonical] ??= { x, best: 0, source: "estimé" });
       ex.best = Math.max(ex.best, x.e1rm ?? 0);
     }
   }
   for (const ex of Object.values(exercises)) {
     if (!ex.x.competition || !start) continue;
-    for (const m of athlete.meets) if (m.date >= start) ex.best = Math.max(ex.best, m[ex.x.reference] ?? 0);
+    for (const m of athlete.meets) {
+      if (m.date >= start && (m[ex.x.reference] ?? 0) > ex.best) Object.assign(ex, { best: m[ex.x.reference], source: "compète" });
+    }
+  }
+  for (const [lift, max] of Object.entries(trainingMaxes)) {
+    if (!(lift in SHARE) || !max) continue;
+    const known = Object.values(exercises).find((ex) => ex.x.competition && ex.x.reference === lift);
+    if (known?.best > 0) continue;
+    const x = allSessions.flatMap((s) => s.exercises).find((e) => e.competition && e.lift === lift)
+      ?? { canonical: COMPETITION_NAMES[lift], lift, emoji: "🏋️", muscles: [] };
+    exercises[x.canonical] = { x: { ...x, competition: true, reference: lift, ratio: 1 }, best: max, source: "référence" };
   }
 
-  const list = Object.values(exercises).filter((ex) => ex.best > 0).map(({ x, best }) => {
+  const list = Object.values(exercises).filter((ex) => ex.best > 0).map(({ x, best, source }) => {
     const rank = tierOf(dotsFor(best, x, coef));
     const nextDots = TIERS.find((t) => t.name === rank.next)?.dots;
     return {
-      name: x.canonical, emoji: x.emoji, competition: Boolean(x.competition), best, ...rank,
+      name: x.canonical, emoji: x.emoji, competition: Boolean(x.competition), best, source, ...rank,
       nextKg: nextDots ? kgFor(nextDots, x, coef) : null,
       muscles: musclesOf(x),
     };
@@ -92,7 +106,7 @@ export function computeStrength(sessions, athlete) {
       const z = (zones[zone] ??= { sum: 0, weight: 0, exercises: [] });
       z.sum += ex.dots * weight;
       z.weight += weight;
-      z.exercises.push({ name: ex.name, emoji: ex.emoji, tier: ex.tier, best: ex.best, next: ex.next, nextKg: ex.nextKg, weight });
+      z.exercises.push({ name: ex.name, emoji: ex.emoji, tier: ex.tier, best: ex.best, source: ex.source, next: ex.next, nextKg: ex.nextKg, weight });
     }
   }
   return {

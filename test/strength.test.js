@@ -90,3 +90,29 @@ test("machines et câbles comptent ; gainage (ratio nul) ou athlète inconnu : p
   assert.deepEqual(computeStrength([{ exercises: [plank, legCurl] }], athlete).exercises.map((x) => x.name), ["Leg curl"]);
   assert.equal(computeStrength([{ exercises: [bench(150)] }], null), null);
 });
+
+test("max de référence : point de départ d'un mouvement de compétition pas encore mesuré", () => {
+  const s = computeStrength([{ date: "2026-12-01", exercises: [ohp(70)] }], athlete, { trainingMaxes: { bench: 145 } });
+  const b = s.exercises.find((x) => x.competition);
+  assert.deepEqual([b.name, b.best, b.source], ["Développé couché de compétition", 145, "référence"]);
+  assert.ok(s.zones.pectoraux === undefined || s.zones.pectoraux.dots > 0);
+});
+
+test("max de référence : le classement du mouvement vient de l'historique s'il existe", () => {
+  const old = [{ date: "2026-01-01", exercises: [bench(150)] }];
+  const s = computeStrength([{ date: "2026-12-01", exercises: [ohp(70)] }], athlete, { trainingMaxes: { bench: 145 }, allSessions: old });
+  assert.equal(s.zones.pectoraux.exercises[0].source, "référence");
+  assert.equal(s.zones.pectoraux.exercises[0].best, 145);
+});
+
+test("un 1RM estimé du programme remplace le max de référence, même plus bas", () => {
+  const s = computeStrength([{ date: "2026-12-01", exercises: [bench(138)] }], athlete, { trainingMaxes: { bench: 145 } });
+  const b = s.exercises.find((x) => x.competition);
+  assert.deepEqual([b.best, b.source], [138, "estimé"]);
+});
+
+test("un mouvement de compétition fait en % garde le max de référence", () => {
+  const inPercent = { ...bench(null), e1rm: null };
+  const s = computeStrength([{ date: "2026-12-01", exercises: [inPercent] }], athlete, { trainingMaxes: { bench: 145 } });
+  assert.deepEqual(s.exercises.map((x) => [x.best, x.source]), [[145, "référence"]]);
+});

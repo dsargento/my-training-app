@@ -295,12 +295,15 @@ function figureSvg(view, zones, strength) {
     <figcaption class="muted small">${view === "face" ? "Face" : "Dos"}</figcaption></figure>`;
 }
 
+// D'où vient la charge retenue : le max de référence du tableur tant qu'aucune perf du programme ne le remplace.
+const SOURCES = { référence: "max de référence du programme", compète: "en compète" };
+
 function forceDetail(force) {
   if (!force) return `<p class="muted small">Force non mesurée : aucun exercice chargé du programme en cours ne la travaille encore.</p>`;
   const target = force.next && force.exercises.find((x) => x.nextKg);
   return `<div class="body-force"><span>💪 Force</span> <b>${esc(force.tier)}</b> <span class="muted small">${force.dots} Dots</span></div>
     ${force.next ? `<div class="badge-bar force-bar"><i style="width:${force.progress * 100}%"></i></div>` : ""}
-    <p class="small">${force.exercises.map((x) => `${esc(x.emoji)} ${esc(x.name)} : <b>${num(Math.round(x.best * 10) / 10)} kg</b> <span class="muted">(${esc(x.tier)})</span>`).join("<br>")}</p>
+    <p class="small">${force.exercises.map((x) => `${esc(x.emoji)} ${esc(x.name)} : <b>${num(Math.round(x.best * 10) / 10)} kg</b> <span class="muted">(${esc(x.tier)}${SOURCES[x.source] ? ` · ${SOURCES[x.source]}` : ""})</span>`).join("<br>")}</p>
     ${target ? `<p class="muted small">Prochain palier, ${esc(force.next)} : ${esc(target.name)} à ${num(target.nextKg)} kg.</p>` : ""}`;
 }
 
