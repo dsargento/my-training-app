@@ -102,6 +102,14 @@ test("une séance remplie au fur et à mesure ne compte pas avant d'être compl�
   assert.deepEqual(day(["100", "80", "60"]).map((e) => e.done), [true, true, true]);
 });
 
+test("dès que la séance suivante est commencée, une séance incomplète compte telle quelle", () => {
+  const entries = completeSessionsOnly(
+    parseWorkbook(workbook({ Bloc: blockSheet([[[["Squat", 3, 5, "RPE 8", "100"], ["Bench", 3, 5, "RPE 8", ""]], [["Deadlift", 3, 5, "RPE 8", "180"], ["Row", 3, 8, "RPE 8", ""]]]]) })),
+  );
+  const done = Object.fromEntries(entries.map((e) => [e.name, e.done]));
+  assert.deepEqual(done, { Squat: true, Bench: false, Deadlift: false, Row: false }); // J1 compte, J2 est en cours
+});
+
 test("une séance complète avec un exercice sauté compte, sans cet exercice", () => {
   const entries = day(["100", "x", "60"]);
   assert.deepEqual(entries.map((e) => [e.done, e.skipped]), [[true, false], [false, true], [true, false]]);

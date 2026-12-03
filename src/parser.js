@@ -150,9 +150,17 @@ export function parseTrainingMaxes(workbook) {
   return [];
 }
 
-// Une séance ne compte qu'une fois entièrement remplie : chaque exercice prévu a sa case Load, charge ou « x » s'il est
-// sauté. Une séance remplie au fur et à mesure n'est donc pas prise en compte (ni datée, ni notée) avant la fin.
+// La dernière séance commencée n'est prise en compte (datée, notée) qu'une fois chaque exercice prévu rempli, charge ou
+// « x » s'il est sauté : on peut la noter au fur et à mesure. Dès qu'une séance suivante est commencée, elle compte telle
+// quelle, incomplète ou sautée.
 export function completeSessionsOnly(entries) {
-  const unfinished = new Set(entries.filter((e) => e.sets > 0 && !e.done && !e.skipped).map((e) => e.session));
-  return entries.map((e) => (unfinished.has(e.session) && (e.done || e.skipped) ? { ...e, done: false, skipped: false, loads: [], tonnage: 0, pending: true } : e));
+  const order = (e) => e.week * 100 + e.day;
+  const filled = (e) => e.done || e.skipped;
+  const started = entries.filter(filled);
+  if (!started.length) return entries;
+  const last = Math.max(...started.map(order));
+  const lastSession = started.find((e) => order(e) === last).session;
+  const unfinished = entries.some((e) => e.session === lastSession && e.sets > 0 && !filled(e));
+  if (!unfinished) return entries;
+  return entries.map((e) => (e.session === lastSession && filled(e) ? { ...e, done: false, skipped: false, loads: [], tonnage: 0, pending: true } : e));
 }
