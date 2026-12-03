@@ -30,10 +30,10 @@ test("athlète : le .env passe avant la dernière compète ; sans poids ou sans 
 const exercise = (canonical, e1rm, extra) => ({ done: true, e1rm, canonical, emoji: "💪", ...extra });
 const bench = (e1rm) =>
   exercise("Bench de compétition", e1rm, {
-    competition: true, reference: "bench", ratio: 1,
+    competition: true, equipment: "barre", reference: "bench", ratio: 1,
     muscles: [{ zone: "pectoraux", role: "principal" }, { zone: "triceps", role: "secondaire" }, { zone: "abdominaux", role: "stabilisation" }],
   });
-const ohp = (e1rm) => exercise("Développé militaire", e1rm, { reference: "bench", ratio: 0.6, muscles: [{ zone: "epaules", role: "principal" }, { zone: "triceps", role: "secondaire" }] });
+const ohp = (e1rm) => exercise("Développé militaire", e1rm, { equipment: "barre", reference: "bench", ratio: 0.6, muscles: [{ zone: "epaules", role: "principal" }, { zone: "triceps", role: "secondaire" }] });
 
 test("chaque exercice est ramené au même barème grâce à son ratio", () => {
   const s = computeStrength([{ exercises: [bench(150), ohp(90)] }], athlete);
@@ -71,8 +71,10 @@ test("prochain palier : la charge à viser sur l'exercice", () => {
   assert.equal(b.nextKg, 157.5);
 });
 
-test("exercice sans charge comparable (gainage, ratio nul) ou sans athlète : pas de force", () => {
-  const plank = exercise("Planche", 50, { reference: "none", ratio: 0, muscles: ["abdominaux"] });
-  assert.deepEqual(computeStrength([{ exercises: [plank] }], athlete).exercises, []);
+test("exercice sans charge comparable (gainage, machine, câble) ou sans athlète : pas de force", () => {
+  const plank = exercise("Planche", 50, { equipment: "poids du corps", reference: "none", ratio: 0, muscles: ["abdominaux"] });
+  const row = exercise("Tirage horizontal", 182.7, { equipment: "câble", reference: "bench", ratio: 0.7, muscles: ["dorsaux"] });
+  const legCurl = exercise("Leg curl", 120, { equipment: "machine", reference: "deadlift", ratio: 0.25, muscles: ["ischios"] });
+  assert.deepEqual(computeStrength([{ exercises: [plank, row, legCurl] }], athlete).exercises, []);
   assert.equal(computeStrength([{ exercises: [bench(150)] }], null), null);
 });

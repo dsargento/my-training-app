@@ -29,6 +29,7 @@ async function ask({ system, prompt, effort, schema, maxTokens }) {
 // ---------- 1. Classement des exercices
 
 const LIFTS = ["squat", "bench", "deadlift", "other"];
+const EQUIPMENT = ["barre", "haltères", "machine", "câble", "poids du corps", "autre"];
 
 const EXERCISE_SCHEMA = {
   type: "object",
@@ -52,10 +53,11 @@ const EXERCISE_SCHEMA = {
             },
           },
           emoji: { type: "string" },
+          equipment: { type: "string", enum: EQUIPMENT },
           reference: { type: "string", enum: ["squat", "bench", "deadlift", "none"] },
           ratio: { type: "number" },
         },
-        required: ["raw", "canonical", "lift", "competition", "muscles", "emoji", "reference", "ratio"],
+        required: ["raw", "canonical", "lift", "competition", "muscles", "emoji", "equipment", "reference", "ratio"],
         additionalProperties: false,
       },
     },
@@ -83,6 +85,7 @@ export function classifyByKeywords(name) {
     muscles: musclesByKeywords(name, lift),
     emoji: { squat: "🦵", bench: "💪", deadlift: "🏗️", other: "🏋️" }[lift],
     // Sans IA, seules les variantes des trois mouvements se comparent, à peine moins lourdes que la version de compétition.
+    equipment: lift === "other" ? "autre" : "barre",
     reference: lift === "other" ? "none" : lift,
     ratio: competition ? 1 : lift === "other" ? 0 : 0.85,
     source: "mots-clés",
@@ -90,7 +93,7 @@ export function classifyByKeywords(name) {
 }
 
 // Version du classement IA : à augmenter quand les consignes changent, pour que tout soit reclassé une fois.
-export const CLASSIFIER_VERSION = 5;
+export const CLASSIFIER_VERSION = 6;
 
 // À (re)classer : un nom jamais vu, classé par mots-clés alors que l'IA est disponible, ou avec d'anciennes consignes.
 export const needsClassification = (info) =>
@@ -146,6 +149,8 @@ function classifyWithAi(names, known) {
       "`secondaire` pour celles qui l'assistent nettement, `stabilisation` pour celles qui maintiennent la posture " +
       "(ex. soulevé de terre : ischios et fessiers principaux, lombaires secondaires, dorsaux et trapèzes en stabilisation). " +
       "`emoji` = un emoji lié au sport ou au mouvement, jamais un drapeau ni un symbole sans rapport. " +
+      "`equipment` = barre, haltères, machine, câble, poids du corps, ou autre si l'équipement n'est pas précisé " +
+      "ou varie (« tirage au choix », « hack squat / pendulum squat »). " +
       "`reference` et `ratio` servent à comparer la force sur tous les exercices : `reference` = le mouvement de compétition " +
       "le plus proche par les muscles moteurs (squat, bench ou deadlift), ou none si l'exercice ne se mesure pas en charge " +
       "(poids du corps, gainage, durée) ; `ratio` = 1RM typique de l'exercice divisé par le 1RM du mouvement de référence, " +
