@@ -202,6 +202,10 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
 
   const lastDoneIndex = sessions.findLastIndex((s) => s.status !== "todo");
   const next = sessions.find((s, i) => i > lastDoneIndex) ?? null;
+  // Une séance laissée vide alors qu'une suivante est commencée est sautée, comme une séance remplie de « x ».
+  sessions.forEach((s, i) => {
+    if (i < lastDoneIndex && s.status === "todo") s.status = "skipped";
+  });
 
   // --- Semaines ratées : le tableur n'a pas de dates, une séance compte pour la semaine où une synchro l'a vue faite.
   // Le programme en cours prévoit N séances par semaine ; une semaine terminée avec moins de N séances en rate.

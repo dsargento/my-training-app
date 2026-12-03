@@ -192,7 +192,7 @@ function renderMap(map) {
     "afterend",
     $("map").nextElementSibling?.classList.contains("legend")
       ? ""
-      : `<div class="legend"><span><i style="background:var(--gold)"></i>Parfaite</span><span><i style="background:var(--green)"></i>Faite</span><span><i style="border:2px solid var(--violet)"></i>Prochaine</span><span><i style="background:var(--panel-2);border:1px solid var(--line)"></i>À venir</span></div>`,
+      : `<div class="legend"><span><i style="background:var(--gold)"></i>Parfaite</span><span><i style="background:var(--green)"></i>Faite</span><span><i style="border:1px dashed var(--muted)"></i>Sautée</span><span><i style="border:2px solid var(--violet)"></i>Prochaine</span><span><i style="background:var(--panel-2);border:1px solid var(--line)"></i>À venir</span></div>`,
   );
 }
 

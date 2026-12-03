@@ -192,3 +192,12 @@ test("séance en cours de remplissage : elle reste la prochaine quête", async (
   assert.equal(g.next.key, "S1-J1");
   assert.equal(g.xp, 0);
 });
+
+test("séance laissée vide alors que la suivante est commencée : sautée, elle aussi", async () => {
+  const { completeSessionsOnly } = await import("../src/parser.js");
+  const { entries, info } = program([[[["Squat", 3, 5, "RPE 8", ""]], [["Bench", 3, 5, "RPE 8", "80"]], [["Deadlift", 3, 5, "RPE 8"]]]]);
+  const g = computeGame(completeSessionsOnly(entries), info, {}, 0, "2026-12-03");
+  assert.deepEqual(g.map.map((s) => s.status), ["skipped", "perfect", "todo"]);
+  assert.equal(g.next.key, "S1-J3");
+  assert.equal(g.sessionsDone, 1);
+});
