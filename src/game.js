@@ -249,7 +249,7 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0) 
     { id: "record10", icon: "🎖️", name: "Collectionneur", desc: "10 records battus", progress: Math.min(records.length, 10), goal: 10 },
     { id: "t10", icon: "🏗️", name: "10 tonnes", desc: "10 000 kg soulevés au total", progress: Math.min(tonnage, 10000), goal: 10000 },
     { id: "t100", icon: "🌋", name: "100 tonnes", desc: "100 000 kg soulevés au total", progress: Math.min(tonnage, 100000), goal: 100000 },
-    { id: "squat", icon: "👑", name: "Roi du squat", desc: "30 tonnes en squat (c'est un bloc squat !)", progress: Math.min(liftTonnage("squat"), 30000), goal: 30000 },
+    { id: "squat", icon: "👑", name: "Roi du squat", desc: "30 tonnes soulevées en squat", progress: Math.min(liftTonnage("squat"), 30000), goal: 30000 },
     ...blockNames.map((name) => {
       const list = current.filter((s) => s.block === name);
       const isDeload = /deload/i.test(name);

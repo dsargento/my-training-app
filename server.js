@@ -81,7 +81,10 @@ function sync() {
 }
 
 const app = express();
-app.set("trust proxy", "loopback"); // derrière Cloudflare Tunnel : vraie IP et HTTPS d'origine
+// Derrière un reverse proxy : vraie IP (anti force brute) et HTTPS d'origine (cookie sécurisé).
+// TRUST_PROXY prend les valeurs d'Express ("loopback", un nombre de proxys, des IP…) ; par défaut, un proxy local seulement.
+const trustProxy = process.env.TRUST_PROXY || "loopback";
+app.set("trust proxy", /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy === "true" ? true : trustProxy);
 app.use(express.static("public"));
 app.use(express.json());
 

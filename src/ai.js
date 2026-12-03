@@ -109,6 +109,7 @@ export async function classifyExercises(names) {
 
 export async function coachReport(game) {
   const summary = {
+    programme: game.programName,
     niveau: `${game.level} (${game.title})`,
     xp: game.xp,
     seances: `${game.sessionsDone}/${game.sessionsTotal}`,
@@ -143,7 +144,7 @@ export async function coachReport(game) {
   return ask({
     system:
       "Tu es le coach d'une appli de suivi de musculation façon jeu de rôle. L'athlète suit un programme de " +
-      "powerlifting en RPE (bloc « off season squat emphasis »). Réponds en français, en tutoyant, avec un ton " +
+      "powerlifting en RPE (programme et bloc en cours dans les données). Réponds en français, en tutoyant, avec un ton " +
       "motivant et un peu épique mais concret. Structure : un titre court, 2-3 observations tirées des chiffres " +
       "(progression, régularité, cohérence charges/RPE), puis la quête du jour pour la prochaine séance avec un " +
       "défi précis. 180 mots maximum, Markdown simple. Les 1RM sont des estimations issues des RPE prévus, " +
