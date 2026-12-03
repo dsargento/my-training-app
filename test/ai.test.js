@@ -61,6 +61,15 @@ test("l'IA unifie les écritures d'un même exercice, et reçoit les noms déjà
   assert.match(sent.messages[0].content, /déjà utilisés[\s\S]*Squat de compétition[\s\S]*2ct Pause Squats/);
 });
 
+test("une réponse vaut pour les écritures identiques à la casse près", async () => {
+  const bench = { canonical: "Développé couché pause 2 temps", lift: "bench", competition: false, muscles: [], emoji: "⏸️" };
+  reply = () => ({ status: 200, body: message([{ raw: "2ct Pause Bench", ...bench }]) });
+  const result = await ai.classifyExercises(["2ct Pause Bench", "2ct pause  bench"]);
+  assert.equal(result["2ct pause  bench"].canonical, bench.canonical);
+  assert.equal(result["2ct pause  bench"].raw, "2ct pause  bench");
+  assert.equal(result["2ct pause  bench"].source, "ia");
+});
+
 test("une API indisponible ne bloque pas la synchro : mots-clés en attendant", async () => {
   reply = () => ({ status: 400, body: { type: "error", error: { type: "invalid_request_error", message: "test" } } });
   const result = await ai.classifyExercises(["Competition Squat"]);

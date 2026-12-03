@@ -93,9 +93,12 @@ export async function classifyExercises(names, known = []) {
     return byKeywords();
   }
 
+  // Le modèle ne répond souvent qu'une fois pour deux écritures à la casse près ("2ct pause bench" / "2ct Pause Bench") :
+  // sa réponse vaut pour toutes les écritures identiques une fois normalisées.
+  const key = (name) => name.toLowerCase().replace(/\s+/g, " ").trim();
   const result = {};
   for (const ex of JSON.parse(text).exercises) {
-    if (names.includes(ex.raw)) result[ex.raw] = { ...ex, source: "ia" };
+    for (const n of names) if (key(n) === key(ex.raw)) result[n] ??= { ...ex, raw: n, source: "ia" };
   }
   // Tout nom oublié par le modèle retombe sur le classement par mots-clés.
   for (const n of names) result[n] ??= classifyByKeywords(n);
