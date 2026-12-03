@@ -206,7 +206,8 @@ function renderBadges(badges) {
     .join("");
 }
 
-// --- Corps : un mannequin de face et de dos, chaque zone dorée selon son niveau, un halo si elle a été travaillée récemment.
+// --- Corps : un mannequin de face et de dos. La couleur dit la force de la zone (paliers Dots), le halo sa fréquence
+// d'entraînement récente ; sans échelle de force (zone non mesurée, ou poids de corps inconnu), la couleur suit le niveau d'XP.
 // Formes dessinées sur une grille de 120 × 250 ; les parties sans zone (tête, mains…) restent neutres.
 const FIGURES = {
   face: [
@@ -257,26 +258,53 @@ const FIGURES = {
     ["", "ellipse", { cx: 72, cy: 233, rx: 8, ry: 4 }],
   ],
 };
-const BODY_LEVEL_FULL = 16; // niveau où une zone est pleinement dorée
+const BODY_LEVEL_FULL = 16; // niveau où une zone est pleinement dorée, quand sa force n'est pas mesurée
 let selectedZone = null;
 
-function figureSvg(view, zones) {
+// Intensité de la couleur d'une zone, de 0 (rien) à 1 (pleinement dorée). Pour la force, l'échelle part
+// juste sous le palier Novice pour bien séparer les paliers qui comptent.
+function forceFill(dots, strength) {
+  const low = strength.tiers[1].dots - 50;
+  const high = strength.tiers.at(-1).dots;
+  return 0.12 + 0.88 * Math.min(Math.max((dots - low) / (high - low), 0), 1);
+}
+
+function zoneFill(zone, strength) {
+  if (!zone.xp) return 0;
+  const force = strength?.zones[zone.id];
+  if (force) return forceFill(force.dots, strength);
+  return 0.2 + 0.8 * Math.min(zone.level, BODY_LEVEL_FULL) / BODY_LEVEL_FULL;
+}
+
+function figureSvg(view, zones, strength) {
   const shapes = FIGURES[view]
     .map(([id, tag, attrs]) => {
       const zone = zones.find((z) => z.id === id);
       const attr = Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ");
       if (!zone) return `<${tag} class="body-neutral" ${attr}/>`;
       const glow = zone.freshness > 0 ? ` style="--glow:${zone.freshness.toFixed(2)}"` : "";
-      const fill = zone.xp ? 0.2 + 0.8 * Math.min(zone.level, BODY_LEVEL_FULL) / BODY_LEVEL_FULL : 0;
-      return `<${tag} class="body-zone${zone.freshness > 0 ? " fresh" : ""}${zone.id === selectedZone ? " selected" : ""}" data-zone="${zone.id}"
-        fill-opacity="${fill.toFixed(2)}"${glow} ${attr}><title>${esc(zone.name)} · niveau ${zone.level}</title></${tag}>`;
+      const fill = zoneFill(zone, strength);
+      const force = strength?.zones[zone.id];
+      const unmeasured = strength && zone.xp && !force ? " unmeasured" : "";
+      const label = force ? `${zone.name} · ${force.tier}` : `${zone.name} · niveau ${zone.level}`;
+      return `<${tag} class="body-zone${unmeasured}${zone.freshness > 0 ? " fresh" : ""}${zone.id === selectedZone ? " selected" : ""}" data-zone="${zone.id}"
+        fill-opacity="${fill.toFixed(2)}"${glow} ${attr}><title>${esc(label)}</title></${tag}>`;
     })
     .join("");
   return `<figure><svg viewBox="0 0 120 245" role="img" aria-label="Silhouette, vue de ${view === "face" ? "face" : "dos"}">${shapes}</svg>
     <figcaption class="muted small">${view === "face" ? "Face" : "Dos"}</figcaption></figure>`;
 }
 
-function zoneDetail(z) {
+function forceDetail(force) {
+  if (!force) return `<p class="muted small">Force non mesurée : aucun exercice chargé ne la travaille comme moteur.</p>`;
+  const target = force.next && force.exercises.find((x) => x.nextKg);
+  return `<div class="body-force"><span>💪 Force</span> <b>${esc(force.tier)}</b> <span class="muted small">${force.dots} Dots</span></div>
+    ${force.next ? `<div class="badge-bar force-bar"><i style="width:${force.progress * 100}%"></i></div>` : ""}
+    <p class="small">${force.exercises.map((x) => `${esc(x.emoji)} ${esc(x.name)} : <b>${num(Math.round(x.best * 10) / 10)} kg</b> <span class="muted">(${esc(x.tier)})</span>`).join("<br>")}</p>
+    ${target ? `<p class="muted small">Prochain palier, ${esc(force.next)} : ${esc(target.name)} à ${num(target.nextKg)} kg.</p>` : ""}`;
+}
+
+function zoneDetail(z, strength) {
   if (!z.xp) {
     return `<div class="body-detail-name">${esc(z.name)}</div>
       <p class="muted">Territoire à conquérir : le premier exercice qui la travaille lui donnera ses premiers points.</p>`;
@@ -285,19 +313,28 @@ function zoneDetail(z) {
   return `<div class="body-detail-name">${esc(z.name)} <span class="body-level">niv. ${z.level} · ${esc(z.title)}</span></div>
     <div class="badge-bar"><i style="width:${(z.current / z.needed) * 100}%"></i></div>
     <p class="muted small">${z.xp} XP · ${z.sets} séries · encore ${z.needed - z.current} XP avant le niveau ${z.level + 1}${last ? ` · dernière séance le ${last}` : ""}</p>
-    <p class="small">${z.exercises.map((x) => `${esc(x.emoji)} ${esc(x.name)}`).join(" · ")}</p>`;
+    ${strength ? forceDetail(strength.zones[z.id]) : `<p class="small">${z.exercises.map((x) => `${esc(x.emoji)} ${esc(x.name)}`).join(" · ")}</p>`}`;
 }
 
-function renderBody(zones) {
+// Légende des paliers : du plus discret au plus doré, comme sur le mannequin.
+function strengthLegend(strength) {
+  if (!strength) return "";
+  return `<div class="force-legend" aria-label="Paliers de force">${strength.tiers
+    .map((t) => `<span style="--fill:${forceFill(t.dots, strength).toFixed(2)}">${esc(t.name)}</span>`)
+    .join("")}</div>`;
+}
+
+function renderBody(zones, strength) {
   $("bodyCard").hidden = !zones?.some((z) => z.xp);
   if ($("bodyCard").hidden) return;
   selectedZone ??= [...zones].sort((a, b) => b.freshness - a.freshness || b.level - a.level)[0].id;
-  $("bodyFigures").innerHTML = figureSvg("face", zones) + figureSvg("dos", zones);
-  $("bodyDetail").innerHTML = zoneDetail(zones.find((z) => z.id === selectedZone));
+  $("bodyFigures").innerHTML = figureSvg("face", zones, strength) + figureSvg("dos", zones, strength) + strengthLegend(strength);
+  $("bodyDetail").innerHTML = zoneDetail(zones.find((z) => z.id === selectedZone), strength);
+  const force = (z) => strength?.zones[z.id];
   $("bodyList").innerHTML = [...zones]
-    .sort((a, b) => b.level - a.level || b.xp - a.xp)
+    .sort((a, b) => (force(b)?.dots ?? -1) - (force(a)?.dots ?? -1) || b.level - a.level || b.xp - a.xp)
     .map((z) => `<button class="body-chip${z.id === selectedZone ? " selected" : ""}" data-zone="${z.id}">
-      <span>${esc(z.name)}</span><b>${z.xp ? z.level : "–"}</b></button>`)
+      <span>${esc(z.name)}</span><b>${force(z) ? esc(force(z).tier) : z.xp ? `niv. ${z.level}` : "–"}</b></button>`)
     .join("");
 }
 
@@ -306,7 +343,7 @@ document.addEventListener("click", (event) => {
   const zone = event.target.closest?.("[data-zone]")?.dataset.zone;
   if (!zone || !previous?.body) return;
   selectedZone = zone;
-  renderBody(previous.body);
+  renderBody(previous.body, previous.strength);
 });
 
 const longDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
@@ -443,7 +480,7 @@ function render(g) {
   renderMap(g.map);
   renderTrophies(g.trophies, g.allTimeBests);
   renderBadges(g.badges);
-  renderBody(g.body);
+  renderBody(g.body, g.strength);
   renderJournal(g.journal, g.programName);
   if (g.coach) {
     $("coach").classList.remove("muted");

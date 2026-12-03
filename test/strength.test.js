@@ -1,0 +1,78 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { athleteFrom, computeStrength, dotsCoefficient, SHARE, tierOf, TOP_DOTS } from "../src/strength.js";
+
+const athlete = { bodyweight: 103.8, sex: "M", meetBests: { squat: 180, bench: 145, deadlift: 235 } };
+
+test("formule Dots : une compète de 560 kg à 103,8 kg vaut 339,3 points (valeur d'OpenPowerlifting)", () => {
+  assert.equal(Math.round(560 * dotsCoefficient(103.8, "M") * 10) / 10, 339.3);
+  assert.ok(dotsCoefficient(60, "F") > dotsCoefficient(60, "M")); // à poids égal, la formule féminine valorise plus
+});
+
+test("paliers : nom, palier suivant et progression vers lui", () => {
+  assert.deepEqual(tierOf(320), { dots: 320, tier: "Intermédiaire", next: "Avancé", progress: 0.4 });
+  assert.equal(tierOf(120).tier, "Débutant");
+  assert.deepEqual(tierOf(TOP_DOTS + 30), { dots: TOP_DOTS + 30, tier: "Élite", next: null, progress: 1 });
+});
+
+test("athlète : le .env passe avant la dernière compète ; sans poids ou sans sexe, pas d'échelle", () => {
+  const meets = [
+    { date: "2025-06-01", bodyweight: 98.1, sex: "M", squat: 170, bench: 132.5, deadlift: 227.5 },
+    { date: "2026-09-26", bodyweight: 103.8, sex: "M", squat: 180, bench: 145, deadlift: 235 },
+  ];
+  assert.deepEqual(athleteFrom({}, meets), { bodyweight: 103.8, sex: "M", meetBests: { squat: 180, bench: 145, deadlift: 235 } });
+  assert.equal(athleteFrom({ BODYWEIGHT: "90", SEX: "f" }, meets).sex, "F");
+  assert.equal(athleteFrom({ BODYWEIGHT: "90", SEX: "f" }, meets).bodyweight, 90);
+  assert.equal(athleteFrom({}, []), null);
+  assert.equal(athleteFrom({ BODYWEIGHT: "90" }, []), null);
+});
+
+const exercise = (canonical, e1rm, extra) => ({ done: true, e1rm, canonical, emoji: "💪", ...extra });
+const bench = (e1rm) =>
+  exercise("Bench de compétition", e1rm, {
+    competition: true, reference: "bench", ratio: 1,
+    muscles: [{ zone: "pectoraux", role: "principal" }, { zone: "triceps", role: "secondaire" }, { zone: "abdominaux", role: "stabilisation" }],
+  });
+const ohp = (e1rm) => exercise("Développé militaire", e1rm, { reference: "bench", ratio: 0.6, muscles: [{ zone: "epaules", role: "principal" }, { zone: "triceps", role: "secondaire" }] });
+
+test("chaque exercice est ramené au même barème grâce à son ratio", () => {
+  const s = computeStrength([{ exercises: [bench(150), ohp(90)] }], athlete);
+  const [b, o] = ["Bench de compétition", "Développé militaire"].map((n) => s.exercises.find((x) => x.name === n));
+  assert.equal(b.dots, o.dots); // 90 kg au militaire ≈ 150 kg au bench, avec un ratio de 0,6
+  assert.equal(b.dots, Math.round((150 / SHARE.bench) * dotsCoefficient(103.8, "M")));
+});
+
+test("pour un mouvement de compétition, la charge réussie en compète compte si elle est meilleure", () => {
+  const s = computeStrength([{ exercises: [bench(140)] }], athlete);
+  assert.equal(s.exercises[0].best, 145);
+});
+
+test("le meilleur 1RM estimé compte : la force ne redescend pas après une séance moins bonne", () => {
+  const s = computeStrength([{ exercises: [bench(160)] }, { exercises: [bench(150)] }], athlete);
+  assert.equal(s.exercises[0].best, 160);
+});
+
+test("zones : moyenne des exercices pondérée par le rôle, la stabilisation ne compte pas", () => {
+  const s = computeStrength([{ exercises: [bench(150), ohp(72)] }], athlete);
+  const benchDots = s.exercises.find((x) => x.name === "Bench de compétition").dots;
+  const ohpDots = s.exercises.find((x) => x.name === "Développé militaire").dots;
+  assert.equal(s.zones.pectoraux.dots, benchDots);
+  // Triceps : secondaire dans les deux exercices ; le bench de compétition compte double.
+  assert.ok(Math.abs(s.zones.triceps.dots - (2 * benchDots + ohpDots) / 3) <= 1);
+  assert.equal(s.zones.triceps.exercises[0].name, "Bench de compétition");
+  assert.equal(s.zones.abdominaux, undefined);
+});
+
+test("prochain palier : la charge à viser sur l'exercice", () => {
+  const s = computeStrength([{ exercises: [bench(145)] }], athlete);
+  const [b] = s.exercises;
+  assert.equal(b.tier, "Avancé");
+  assert.equal(b.next, "Expert");
+  assert.equal(b.nextKg, 157.5);
+});
+
+test("exercice sans charge comparable (gainage, ratio nul) ou sans athlète : pas de force", () => {
+  const plank = exercise("Planche", 50, { reference: "none", ratio: 0, muscles: ["abdominaux"] });
+  assert.deepEqual(computeStrength([{ exercises: [plank] }], athlete).exercises, []);
+  assert.equal(computeStrength([{ exercises: [bench(150)] }], null), null);
+});

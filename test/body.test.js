@@ -34,7 +34,7 @@ test("chaque série rapporte 10 XP à la zone principale et 5 aux autres", () =>
   assert.equal(body.length, ZONE_IDS.length);
 });
 
-test("avec des rôles : 10 XP par série au moteur, 5 au secondaire, 2 à la stabilisation", () => {
+test("avec des rôles : 10 XP par série au moteur, 5 au secondaire, rien pour la stabilisation", () => {
   const deadlift = {
     done: true, loads: [200, 200], canonical: "Soulevé de terre",
     muscles: [{ zone: "ischios", role: "principal" }, { zone: "fessiers", role: "principal" }, { zone: "lombaires", role: "secondaire" }, { zone: "dorsaux", role: "stabilisation" }],
@@ -43,8 +43,8 @@ test("avec des rôles : 10 XP par série au moteur, 5 au secondaire, 2 à la sta
   const body = computeBody([{ date: "2026-12-01", exercises: [deadlift, row] }], "2026-12-01");
   assert.equal(zone(body, "ischios").xp, 20);
   assert.equal(zone(body, "lombaires").xp, 10);
-  assert.equal(zone(body, "dorsaux").xp, 2 * 2 + 2 * 10); // le rowing compte bien plus que le soulevé de terre
-  assert.deepEqual(zone(body, "dorsaux").exercises.map((x) => x.name), ["Rowing", "Soulevé de terre"]);
+  assert.equal(zone(body, "dorsaux").xp, 2 * 10); // seul le rowing compte : au soulevé de terre, les dorsaux stabilisent
+  assert.deepEqual(zone(body, "dorsaux").exercises.map((x) => x.name), ["Rowing"]);
 });
 
 test("musclesOf : ancien format (liste) comme nouveau (rôles), sans doublon", () => {

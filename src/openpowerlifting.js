@@ -1,6 +1,6 @@
 // Historique de compétitions : export CSV public d'un athlète sur OpenPowerlifting, mis en cache une journée.
 const CACHE_MS = 24 * 3600 * 1000;
-const CACHE_VERSION = 2; // à incrémenter quand toMeet() lit de nouvelles colonnes
+const CACHE_VERSION = 3; // à incrémenter quand toMeet() lit de nouvelles colonnes
 
 // CSV simple avec champs entre guillemets possibles ("Meet, Paris").
 function parseCsv(text) {
@@ -38,6 +38,7 @@ function toMeet(r) {
     equipment: r.Equipment,
     division: r.Division,
     weightClass: r.WeightClassKg,
+    sex: r.Sex,
     bodyweight: kg(r.BodyweightKg),
     place: r.Place,
     squat: kg(r.Best3SquatKg),

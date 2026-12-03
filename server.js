@@ -8,6 +8,7 @@ import { computeGame, computeTrophies, upcomingMeet } from "./src/game.js";
 import { aiEnabled, classifyByKeywords, classifyExercises, coachReport, needsClassification } from "./src/ai.js";
 import { staticCoach } from "./src/coach.js";
 import { notifyEnabled, notifyProgress, remindWeek } from "./src/notify.js";
+import { athleteFrom } from "./src/strength.js";
 import { readState, writeState } from "./src/store.js";
 import { loadMeets } from "./src/openpowerlifting.js";
 import { importPrograms, syncProgram } from "./src/programs.js";
@@ -51,7 +52,8 @@ async function buildGame() {
   state.openpowerlifting = await loadMeets(process.env.OPENPOWERLIFTING_USER, state.openpowerlifting);
   writeState(state);
 
-  const game = computeGame(entries, state.exercises, firstSeen, currentIndex, today, trainingMaxes);
+  const athlete = athleteFrom(process.env, state.openpowerlifting?.meets ?? []);
+  const game = computeGame(entries, state.exercises, firstSeen, currentIndex, today, trainingMaxes, athlete);
   game.programName = PROGRAM_NAME;
   game.trophies = computeTrophies(state.openpowerlifting?.meets ?? [], NEXT_MEET);
   return { game, state, today };

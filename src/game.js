@@ -1,5 +1,6 @@
 // Moteur de jeu : tout est calculé ici de façon déterministe (l'IA ne touche pas aux points).
 import { computeBody } from "./body.js";
+import { computeStrength } from "./strength.js";
 
 // Table RPE (Tuchscherer) : % du 1RM selon les "reps effectives" = reps + (10 - RPE).
 const RPE_TABLE = [1, 0.955, 0.922, 0.892, 0.863, 0.837, 0.811, 0.786, 0.762, 0.739, 0.707, 0.68, 0.653, 0.626, 0.599];
@@ -112,7 +113,8 @@ function recordWithinReach(b, x) {
 }
 
 // trainingMaxes : maxes de référence du tableur par mouvement ({ squat, bench, deadlift }), facultatifs.
-export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, today = isoDay(Date.now()), trainingMaxes = {}) {
+// athlete : poids de corps et sexe pour l'échelle de force (voir strength.js), facultatif.
+export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, today = isoDay(Date.now()), trainingMaxes = {}, athlete = null) {
   const info = (name) => exerciseInfo[name] ?? { canonical: name, lift: "other", competition: false, emoji: "🏋️" };
 
   // --- Séances, dans l'ordre du programme
@@ -325,6 +327,7 @@ export function computeGame(entries, exerciseInfo, firstSeen, currentIndex = 0, 
     missedWeeks,
     thisWeek,
     body: computeBody(sessions, today),
+    strength: computeStrength(sessions, athlete),
     next,
     bosses,
     records,

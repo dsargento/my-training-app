@@ -52,8 +52,10 @@ const EXERCISE_SCHEMA = {
             },
           },
           emoji: { type: "string" },
+          reference: { type: "string", enum: ["squat", "bench", "deadlift", "none"] },
+          ratio: { type: "number" },
         },
-        required: ["raw", "canonical", "lift", "competition", "muscles", "emoji"],
+        required: ["raw", "canonical", "lift", "competition", "muscles", "emoji", "reference", "ratio"],
         additionalProperties: false,
       },
     },
@@ -80,12 +82,15 @@ export function classifyByKeywords(name) {
     competition,
     muscles: musclesByKeywords(name, lift),
     emoji: { squat: "🦵", bench: "💪", deadlift: "🏗️", other: "🏋️" }[lift],
+    // Sans IA, seules les variantes des trois mouvements se comparent, à peine moins lourdes que la version de compétition.
+    reference: lift === "other" ? "none" : lift,
+    ratio: competition ? 1 : lift === "other" ? 0 : 0.85,
     source: "mots-clés",
   };
 }
 
 // Version du classement IA : à augmenter quand les consignes changent, pour que tout soit reclassé une fois.
-export const CLASSIFIER_VERSION = 4;
+export const CLASSIFIER_VERSION = 5;
 
 // À (re)classer : un nom jamais vu, classé par mots-clés alors que l'IA est disponible, ou avec d'anciennes consignes.
 export const needsClassification = (info) =>
@@ -140,7 +145,12 @@ function classifyWithAi(names, known) {
       "`muscles` = les zones travaillées avec leur rôle : `principal` pour le ou les moteurs du mouvement (1 ou 2), " +
       "`secondaire` pour celles qui l'assistent nettement, `stabilisation` pour celles qui maintiennent la posture " +
       "(ex. soulevé de terre : ischios et fessiers principaux, lombaires secondaires, dorsaux et trapèzes en stabilisation). " +
-      "`emoji` = un emoji lié au sport ou au mouvement, jamais un drapeau ni un symbole sans rapport.",
+      "`emoji` = un emoji lié au sport ou au mouvement, jamais un drapeau ni un symbole sans rapport. " +
+      "`reference` et `ratio` servent à comparer la force sur tous les exercices : `reference` = le mouvement de compétition " +
+      "le plus proche par les muscles moteurs (squat, bench ou deadlift), ou none si l'exercice ne se mesure pas en charge " +
+      "(poids du corps, gainage, durée) ; `ratio` = 1RM typique de l'exercice divisé par le 1RM du mouvement de référence, " +
+      "chez un pratiquant entraîné et équilibré (1 pour le mouvement de compétition, environ 0,6 pour un développé militaire " +
+      "rapporté au bench, environ 0,3 pour un curl biceps rapporté au bench ; 0 si reference vaut none).",
     prompt: `${context}Exercices à classer :\n${names.map((n) => `- ${n}`).join("\n")}`,
     effort: "low",
     schema: EXERCISE_SCHEMA,

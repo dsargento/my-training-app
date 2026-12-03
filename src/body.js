@@ -51,8 +51,9 @@ export function musclesByKeywords(name, lift) {
   return BY_NAME.find(([words]) => words.test(n))?.[1] ?? BY_LIFT[lift] ?? [];
 }
 
-// XP par série selon le rôle de la zone dans l'exercice.
-export const ROLE_XP = { principal: 10, secondaire: 5, stabilisation: 2 };
+// XP par série selon le rôle de la zone dans l'exercice. Une zone qui ne fait que stabiliser n'en gagne pas :
+// elle n'y subit pas de surcharge progressive (sa fréquence et sa force ne sont pas comptées non plus).
+export const ROLE_XP = { principal: 10, secondaire: 5, stabilisation: 0 };
 export const ROLES = Object.keys(ROLE_XP);
 
 // Zones d'un exercice avec leur rôle. Accepte le format de l'IA ({ zone, role }) comme une simple liste
@@ -61,7 +62,7 @@ export function musclesOf(x) {
   const list = x.muscles?.length ? x.muscles : musclesByKeywords(x.name, x.lift);
   const seen = new Set();
   return list
-    .map((m, i) => (typeof m === "string" ? { zone: zoneOf(m), role: i === 0 ? "principal" : "secondaire" } : { zone: zoneOf(m.zone), role: ROLE_XP[m.role] ? m.role : "secondaire" }))
+    .map((m, i) => (typeof m === "string" ? { zone: zoneOf(m), role: i === 0 ? "principal" : "secondaire" } : { zone: zoneOf(m.zone), role: m.role in ROLE_XP ? m.role : "secondaire" }))
     .filter((m) => m.zone && !seen.has(m.zone) && seen.add(m.zone));
 }
 const xpForLevel = (level) => 50 * (level - 1) * level;
@@ -83,6 +84,7 @@ export function computeBody(sessions, today) {
       if (!x.done) continue;
       const sets = x.loads?.length || x.sets || 0;
       for (const { zone: id, role } of musclesOf(x)) {
+        if (!ROLE_XP[role]) continue;
         const zone = zones[id];
         zone.xp += sets * ROLE_XP[role];
         zone.sets += sets;

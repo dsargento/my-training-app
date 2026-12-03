@@ -187,6 +187,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 48px; display: grid;
 .body-zone[fill-opacity="0.00"] { fill: var(--panel-2); fill-opacity: 1; stroke-dasharray: 3 2; }
 .body-zone.fresh { filter: drop-shadow(0 0 calc(var(--glow) * 5px) rgba(245, 184, 61, calc(var(--glow) * 0.9))); }
 .body-zone.selected { stroke: var(--text); stroke-width: 1.6; }
+.body-zone.unmeasured { fill: var(--violet); }
+.body-figures .force-legend { grid-column: 1 / -1; display: flex; gap: 2px; margin-top: 6px; }
+.force-legend span { flex: 1; min-width: 0; padding: 3px 2px; font-size: 0.62rem; text-align: center; color: var(--text);
+  background: color-mix(in srgb, var(--gold) calc(var(--fill) * 100%), var(--panel-2)); border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.body-force { display: flex; gap: 8px; align-items: baseline; margin-top: 10px; }
+.body-force b { color: var(--gold); }
+.force-bar { margin: 6px 0 2px; }
 .body-detail { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
 .body-detail p { margin: 6px 0 0; }
 .body-detail-name { font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 8px; }
