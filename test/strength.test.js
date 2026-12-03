@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { athleteFrom, computeStrength, dotsCoefficient, SHARE, tierOf, TOP_DOTS } from "../src/strength.js";
 
-const athlete = { bodyweight: 103.8, sex: "M", meetBests: { squat: 180, bench: 145, deadlift: 235 } };
+const athlete = { bodyweight: 103.8, sex: "M", meets: [{ date: "2026-09-26", squat: 180, bench: 145, deadlift: 235 }] };
 
 test("formule Dots : une compète de 560 kg à 103,8 kg vaut 339,3 points (valeur d'OpenPowerlifting)", () => {
   assert.equal(Math.round(560 * dotsCoefficient(103.8, "M") * 10) / 10, 339.3);
@@ -20,7 +20,14 @@ test("athlète : le .env passe avant la dernière compète ; sans poids ou sans 
     { date: "2025-06-01", bodyweight: 98.1, sex: "M", squat: 170, bench: 132.5, deadlift: 227.5 },
     { date: "2026-09-26", bodyweight: 103.8, sex: "M", squat: 180, bench: 145, deadlift: 235 },
   ];
-  assert.deepEqual(athleteFrom({}, meets), { bodyweight: 103.8, sex: "M", meetBests: { squat: 180, bench: 145, deadlift: 235 } });
+  assert.deepEqual(athleteFrom({}, meets), {
+    bodyweight: 103.8,
+    sex: "M",
+    meets: [
+      { date: "2025-06-01", squat: 170, bench: 132.5, deadlift: 227.5 },
+      { date: "2026-09-26", squat: 180, bench: 145, deadlift: 235 },
+    ],
+  });
   assert.equal(athleteFrom({ BODYWEIGHT: "90", SEX: "f" }, meets).sex, "F");
   assert.equal(athleteFrom({ BODYWEIGHT: "90", SEX: "f" }, meets).bodyweight, 90);
   assert.equal(athleteFrom({}, []), null);
@@ -42,9 +49,15 @@ test("chaque exercice est ramené au même barème grâce à son ratio", () => {
   assert.equal(b.dots, Math.round((150 / SHARE.bench) * dotsCoefficient(103.8, "M")));
 });
 
-test("pour un mouvement de compétition, la charge réussie en compète compte si elle est meilleure", () => {
-  const s = computeStrength([{ exercises: [bench(140)] }], athlete);
-  assert.equal(s.exercises[0].best, 145);
+test("une compète pendant le programme compte pour les trois mouvements, pas une compète d'avant", () => {
+  assert.equal(computeStrength([{ date: "2026-09-01", exercises: [bench(140)] }], athlete).exercises[0].best, 145);
+  assert.equal(computeStrength([{ date: "2026-11-30", exercises: [bench(140)] }], athlete).exercises[0].best, 140);
+});
+
+test("un mouvement de compétition fait en % (sans 1RM estimé) n'a de note qu'avec une compète pendant le programme", () => {
+  const inPercent = { ...bench(null), e1rm: null };
+  assert.deepEqual(computeStrength([{ date: "2026-11-30", exercises: [inPercent] }], athlete).exercises, []);
+  assert.equal(computeStrength([{ date: "2026-09-01", exercises: [inPercent] }], athlete).exercises[0].best, 145);
 });
 
 test("le meilleur 1RM estimé compte : la force ne redescend pas après une séance moins bonne", () => {

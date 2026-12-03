@@ -41,8 +41,7 @@ export function athleteFrom(env, meets = []) {
   const bodyweight = Number(env.BODYWEIGHT) || latest?.bodyweight || null;
   const sex = (env.SEX || latest?.sex || "").toUpperCase().slice(0, 1);
   if (!bodyweight || !DOTS[sex]) return null;
-  const best = (lift) => Math.max(0, ...meets.map((m) => m[lift] ?? 0)) || null;
-  return { bodyweight, sex, meetBests: { squat: best("squat"), bench: best("bench"), deadlift: best("deadlift") } };
+  return { bodyweight, sex, meets: meets.map(({ date, squat, bench, deadlift }) => ({ date, squat, bench, deadlift })) };
 }
 
 const roundTo = (value, step) => Math.round(value / step) * step;
@@ -56,25 +55,28 @@ const comparable = (x) => SCORED_EQUIPMENT.includes(x.equipment) && x.reference 
 const dotsFor = (kg, x, coef) => (kg / x.ratio / SHARE[x.reference]) * coef;
 const kgFor = (dots, x, coef) => roundTo((dots / coef) * SHARE[x.reference] * x.ratio, 2.5);
 
-// Meilleure perf de chaque exercice comparable (1RM estimé, ou charge réussie en compète pour les trois mouvements),
-// puis force de chaque zone : moyenne des exercices qui la travaillent, pondérée par le rôle de la zone. Les mouvements
-// de compétition comptent double : leurs charges sont confirmées en compète, celles des variantes ne sont qu'estimées.
+// Force sur le programme en cours (sessions) : meilleure perf de chaque exercice comparable, 1RM estimé ou charge réussie
+// en compète depuis le début du programme pour les trois mouvements. Elle ne redescend pas pendant le programme et repart
+// avec le suivant. Force de chaque zone : moyenne des exercices qui la travaillent, pondérée par le rôle de la zone ; les
+// mouvements de compétition comptent double, leurs charges étant confirmées en compète, celles des variantes estimées.
 export function computeStrength(sessions, athlete) {
   if (!athlete) return null;
   const coef = dotsCoefficient(athlete.bodyweight, athlete.sex);
+  const start = sessions.map((s) => s.date).filter(Boolean).sort()[0];
   const exercises = {};
   for (const s of sessions) {
     for (const x of s.exercises) {
-      if (!x.done || !x.e1rm || !comparable(x)) continue;
+      if (!x.done || !comparable(x)) continue;
       const ex = (exercises[x.canonical] ??= { x, best: 0 });
-      ex.best = Math.max(ex.best, x.e1rm);
+      ex.best = Math.max(ex.best, x.e1rm ?? 0);
     }
   }
   for (const ex of Object.values(exercises)) {
-    if (ex.x.competition) ex.best = Math.max(ex.best, athlete.meetBests[ex.x.reference] ?? 0);
+    if (!ex.x.competition || !start) continue;
+    for (const m of athlete.meets) if (m.date >= start) ex.best = Math.max(ex.best, m[ex.x.reference] ?? 0);
   }
 
-  const list = Object.values(exercises).map(({ x, best }) => {
+  const list = Object.values(exercises).filter((ex) => ex.best > 0).map(({ x, best }) => {
     const rank = tierOf(dotsFor(best, x, coef));
     const nextDots = TIERS.find((t) => t.name === rank.next)?.dots;
     return {

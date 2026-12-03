@@ -160,3 +160,17 @@ test("prochaine compète : compte à rebours en semaines, rien si elle est pass�
   assert.equal(upcomingMeet({ name: "Open", date: "2026-01-29" }, new Date("2026-01-01T12:00:00")).weeksLeft, 4);
   assert.equal(upcomingMeet({ name: "Open", date: "2025-12-01" }, new Date("2026-01-01")), null);
 });
+
+test("la force ne porte que sur le programme en cours", async () => {
+  const { syncProgram } = await import("../src/programs.js");
+  const state = { program: null, archive: [], exercises: {}, coach: null };
+  const block = (load) => program([[[["Competition bench", 3, 5, "RPE 8", load]]]]);
+  const old = block("150");
+  syncProgram(state, { source: "a", name: "A", entries: old.entries, today: "2026-01-05" });
+  const cur = block("100");
+  const r = syncProgram(state, { source: "b", name: "B", entries: cur.entries, today: "2026-12-01" });
+  const info = { "Competition bench": { ...old.info["Competition bench"], equipment: "barre", reference: "bench", ratio: 1 } };
+  const athlete = { bodyweight: 100, sex: "M", meets: [] };
+  const g = computeGame(r.entries, info, r.firstSeen, r.currentIndex, "2026-12-02", {}, athlete);
+  assert.equal(g.strength.exercises[0].best, Math.round((100 / 0.811) * 10) / 10);
+});
