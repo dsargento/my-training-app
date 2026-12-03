@@ -46,12 +46,10 @@ export function athleteFrom(env, meets = []) {
 
 const roundTo = (value, step) => Math.round(value / step) * step;
 
-// Seule la barre donne une note fiable : sur machine ou câble, la charge affichée dépend de l'appareil (poulies, leviers),
-// et aux haltères on ne sait pas si le tableur note la charge d'une main ou des deux.
-export const SCORED_EQUIPMENT = ["barre"];
-
+// Tout exercice chargé compte, machines comprises : la note ne porte que sur le programme en cours, souvent fait dans
+// la même salle, et une valeur aberrante ne survit pas au programme suivant.
 // Points Dots d'une charge sur un exercice, et charge à soulever pour un nombre de points donné.
-const comparable = (x) => SCORED_EQUIPMENT.includes(x.equipment) && x.reference in SHARE && x.ratio > 0;
+const comparable = (x) => x.reference in SHARE && x.ratio > 0;
 const dotsFor = (kg, x, coef) => (kg / x.ratio / SHARE[x.reference]) * coef;
 const kgFor = (dots, x, coef) => roundTo((dots / coef) * SHARE[x.reference] * x.ratio, 2.5);
 
