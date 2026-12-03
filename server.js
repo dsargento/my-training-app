@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { loadWorkbook } from "./src/source.js";
 import { parseTrainingMaxes, parseWorkbook } from "./src/parser.js";
 import { computeGame, computeTrophies, upcomingMeet } from "./src/game.js";
-import { aiEnabled, classifyByKeywords, classifyExercises, coachReport } from "./src/ai.js";
+import { aiEnabled, classifyByKeywords, classifyExercises, coachReport, needsClassification } from "./src/ai.js";
 import { staticCoach } from "./src/coach.js";
 import { notifyEnabled, notifyProgress, remindWeek } from "./src/notify.js";
 import { readState, writeState } from "./src/store.js";
@@ -45,8 +45,9 @@ async function buildGame() {
     if (lift !== "other") trainingMaxes[lift] ??= max;
   }
 
-  const unknown = [...new Set(entries.map((e) => e.name))].filter((n) => !state.exercises[n]);
-  Object.assign(state.exercises, await classifyExercises(unknown));
+  const unknown = [...new Set(entries.map((e) => e.name))].filter((n) => needsClassification(state.exercises[n]));
+  const known = [...new Set(Object.values(state.exercises).filter((x) => x.source === "ia").map((x) => x.canonical))];
+  Object.assign(state.exercises, await classifyExercises(unknown, known));
   state.openpowerlifting = await loadMeets(process.env.OPENPOWERLIFTING_USER, state.openpowerlifting);
   writeState(state);
 

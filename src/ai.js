@@ -75,11 +75,38 @@ export function classifyByKeywords(name) {
   };
 }
 
-export async function classifyExercises(names) {
-  if (!names.length) return {};
-  if (!aiEnabled()) return Object.fromEntries(names.map((n) => [n, classifyByKeywords(n)]));
+// À (re)classer : un nom jamais vu, ou classé par mots-clés alors que l'IA est maintenant disponible.
+export const needsClassification = (info) => !info || (aiEnabled() && info.source !== "ia");
 
-  const text = await ask({
+// known : noms canoniques déjà attribués par l'IA, pour que les nouvelles écritures retombent sur les mêmes.
+export async function classifyExercises(names, known = []) {
+  if (!names.length) return {};
+  const byKeywords = () => Object.fromEntries(names.map((n) => [n, classifyByKeywords(n)]));
+  if (!aiEnabled()) return byKeywords();
+
+  let text;
+  try {
+    text = await classifyWithAi(names, known);
+  } catch (err) {
+    // Une IA indisponible ne bloque pas la synchro : mots-clés pour cette fois, nouvel essai à la suivante.
+    console.warn(`Classement IA impossible, mots-clés en attendant : ${err.message}`);
+    return byKeywords();
+  }
+
+  const result = {};
+  for (const ex of JSON.parse(text).exercises) {
+    if (names.includes(ex.raw)) result[ex.raw] = { ...ex, source: "ia" };
+  }
+  // Tout nom oublié par le modèle retombe sur le classement par mots-clés.
+  for (const n of names) result[n] ??= classifyByKeywords(n);
+  return result;
+}
+
+function classifyWithAi(names, known) {
+  const context = known.length
+    ? `Noms canoniques déjà utilisés (reprends-les à l'identique pour un même exercice) :\n${known.map((n) => `- ${n}`).join("\n")}\n\n`
+    : "";
+  return ask({
     system:
       "Tu analyses le programme de powerlifting d'un athlète, saisi dans un tableur avec des noms d'exercices libres " +
       "(anglais, français, abréviations, variantes comme tempo 3-0-0, pause 2ct, myo-reps). " +
@@ -90,19 +117,11 @@ export async function classifyExercises(names) {
       "et « Competition pause bench » est le bench de compétition (toujours marqué en compète). " +
       "`lift` = le mouvement de compétition auquel l'exercice se rattache (squat, bench, deadlift) ou other. " +
       "`competition` = vrai seulement pour la version de compétition exacte.",
-    prompt: `Exercices à classer :\n${names.map((n) => `- ${n}`).join("\n")}`,
+    prompt: `${context}Exercices à classer :\n${names.map((n) => `- ${n}`).join("\n")}`,
     effort: "low",
     schema: EXERCISE_SCHEMA,
-    maxTokens: 8000,
+    maxTokens: 16000,
   });
-
-  const result = {};
-  for (const ex of JSON.parse(text).exercises) {
-    if (names.includes(ex.raw)) result[ex.raw] = { ...ex, source: "ia" };
-  }
-  // Tout nom oublié par le modèle retombe sur le classement par mots-clés.
-  for (const n of names) result[n] ??= classifyByKeywords(n);
-  return result;
 }
 
 // ---------- 2. Coach
