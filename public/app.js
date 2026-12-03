@@ -296,7 +296,7 @@ function figureSvg(view, zones, strength) {
 }
 
 function forceDetail(force) {
-  if (!force) return `<p class="muted small">Force non mesurée : aucun exercice en charges libres (barre, haltères) ne la travaille. Les machines et les câbles comptent pour l'XP, pas pour la force.</p>`;
+  if (!force) return `<p class="muted small">Force non mesurée : aucun exercice à la barre ne la travaille. Machines, câbles et haltères comptent pour l'XP, pas pour la force.</p>`;
   const target = force.next && force.exercises.find((x) => x.nextKg);
   return `<div class="body-force"><span>💪 Force</span> <b>${esc(force.tier)}</b> <span class="muted small">${force.dots} Dots</span></div>
     ${force.next ? `<div class="badge-bar force-bar"><i style="width:${force.progress * 100}%"></i></div>` : ""}

@@ -71,10 +71,11 @@ test("prochain palier : la charge à viser sur l'exercice", () => {
   assert.equal(b.nextKg, 157.5);
 });
 
-test("exercice sans charge comparable (gainage, machine, câble) ou sans athlète : pas de force", () => {
+test("exercice sans charge comparable (gainage, machine, câble, haltères) ou sans athlète : pas de force", () => {
   const plank = exercise("Planche", 50, { equipment: "poids du corps", reference: "none", ratio: 0, muscles: ["abdominaux"] });
   const row = exercise("Tirage horizontal", 182.7, { equipment: "câble", reference: "bench", ratio: 0.7, muscles: ["dorsaux"] });
   const legCurl = exercise("Leg curl", 120, { equipment: "machine", reference: "deadlift", ratio: 0.25, muscles: ["ischios"] });
-  assert.deepEqual(computeStrength([{ exercises: [plank, row, legCurl] }], athlete).exercises, []);
+  const dbRow = exercise("Rowing haltère", 90, { equipment: "haltères", reference: "bench", ratio: 0.35, muscles: ["dorsaux"] });
+  assert.deepEqual(computeStrength([{ exercises: [plank, row, legCurl, dbRow] }], athlete).exercises, []);
   assert.equal(computeStrength([{ exercises: [bench(150)] }], null), null);
 });

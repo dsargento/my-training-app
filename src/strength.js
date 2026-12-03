@@ -47,12 +47,12 @@ export function athleteFrom(env, meets = []) {
 
 const roundTo = (value, step) => Math.round(value / step) * step;
 
-// Seules les charges libres se comparent : sur machine ou câble, la charge affichée dépend trop de l'appareil
-// (poulies, leviers) pour donner une note fiable.
-export const FREE_WEIGHTS = ["barre", "haltères"];
+// Seule la barre donne une note fiable : sur machine ou câble, la charge affichée dépend de l'appareil (poulies, leviers),
+// et aux haltères on ne sait pas si le tableur note la charge d'une main ou des deux.
+export const SCORED_EQUIPMENT = ["barre"];
 
 // Points Dots d'une charge sur un exercice, et charge à soulever pour un nombre de points donné.
-const comparable = (x) => FREE_WEIGHTS.includes(x.equipment) && x.reference in SHARE && x.ratio > 0;
+const comparable = (x) => SCORED_EQUIPMENT.includes(x.equipment) && x.reference in SHARE && x.ratio > 0;
 const dotsFor = (kg, x, coef) => (kg / x.ratio / SHARE[x.reference]) * coef;
 const kgFor = (dots, x, coef) => roundTo((dots / coef) * SHARE[x.reference] * x.ratio, 2.5);
 
