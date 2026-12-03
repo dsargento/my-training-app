@@ -28,7 +28,10 @@ function parseEntry(raw) {
   const sets = parseInt(raw.sets, 10) || 0;
   const firstReps = parseFloat(clean(raw.reps)); // "5(8)" -> 5, "15/4" (myo-reps) -> 15
   const reps = Number.isFinite(firstReps) ? firstReps : 0;
-  const loads = perSet(loadList(raw.load), sets || loadList(raw.load).length);
+  const lifted = loadList(raw.load);
+  // Une série ratée n'est pas complétée par la charge précédente : "140/145/147 fail" = deux séries soulevées.
+  const failed = /fail|miss|raté|échec/i.test(clean(raw.load));
+  const loads = failed ? lifted.slice(0, sets || lifted.length) : perSet(lifted, sets || lifted.length);
   // Les pourcentages ("67%") ne sont pas des RPE ; un RPE est entre 1 et 10.
   const rpes = /%/.test(raw.intensity) ? [] : perSet(numberList(raw.intensity).filter((n) => n <= 10), sets);
   // Pourcentage du 1RM ("67%", "65/70/75%") ; une baisse relative ("-5% Load Drop") n'en est pas un.

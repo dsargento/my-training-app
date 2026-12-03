@@ -83,6 +83,6 @@ export function staticCoach(game, today = new Date().toISOString().slice(0, 10))
   }
   const weekLeft = game.map.filter((s) => s.week === next.week && s.status === "todo");
   if (weekLeft.length === 1) lines.push(`- 📅 Dernière séance de la semaine ${next.week} : boucle-la pour +150 XP.`);
-  lines.push(`- 💎 Fais les ${planned.length} exercices pour une séance parfaite (+50 XP).`);
+  lines.push(`- 💎 ${planned.length > 1 ? `Fais les ${planned.length} exercices` : "Fais l'exercice prévu"} pour une séance parfaite (+50 XP).`);
   return lines.join("\n");
 }
